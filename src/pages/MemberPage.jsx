@@ -14,6 +14,24 @@ import { computeRankedTeams, getTeamScore } from '../utils/ranking.jsx';
 import { runViewTransition } from '../utils/domHelpers.jsx';
 import { useReleaseRace } from '../utils/useReleaseRace.jsx';
 
+function downloadLeaderboardCSV(teams, gameNumber) {
+  const ranked = computeRankedTeams(teams);
+  const rows = [['Rank', 'Team Name', 'Score']];
+  for (const t of ranked) {
+    rows.push([t.rank, `"${t.name.replace(/"/g, '""')}"`, t.displayScore]);
+  }
+  const csv = rows.map((r) => r.join(',')).join('\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `leaderboard-game-${String(gameNumber).padStart(2, '0')}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
 export function MemberPage() {
   const navigate = useNavigate();
   const {
@@ -448,6 +466,25 @@ export function MemberPage() {
                 onClick={() => setResetModalOpen(true)}
               >
                 Reset Board
+              </button>
+              <button
+                type="button"
+                className="btn-pill btn-sm"
+                onClick={() =>
+                  downloadLeaderboardCSV(state.released.teams, state.released.gameNumber)
+                }
+                disabled={state.released.teams.length === 0}
+              >
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path
+                    d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+                Download CSV
               </button>
             </div>
             <div className="member-toolbar-right">

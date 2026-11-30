@@ -165,7 +165,7 @@ export function PublicPage() {
       if (rel.id !== sessionStorage.getItem(SEEN_RELEASE_KEY)) {
         sessionStorage.setItem(SEEN_RELEASE_KEY, rel.id);
         triggerReleaseSequence(rel, nextState.released.teams);
-        showToast(`Game ${formatGameCode(rel.gameNumber)} scores released!`, { type: 'success' });
+
       }
       return;
     }
@@ -203,7 +203,7 @@ export function PublicPage() {
         setSpotlightState((prev) => ({ ...prev, open: false }));
       });
     }
-  }, [liveEvent, showToast, triggerReleaseSequence, triggerGameBanner, stopRace]);
+  }, [liveEvent, triggerReleaseSequence, triggerGameBanner, stopRace]);
 
   const handleCloseSpotlight = useCallback(() => {
     runViewTransition(() => {

@@ -12,11 +12,10 @@ export function App() {
       <BrowserRouter>
         <Routes>
           <Route path="/" element={<PublicPage />} />
-          <Route path="/admin" element={<MemberPage />} />
+          <Route path="/admin" element={<><MemberPage /><ToastRegion /></>} />
           <Route path="/member" element={<Navigate to="/admin" replace />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
-        <ToastRegion />
       </BrowserRouter>
     </LeaderboardProvider>
   );

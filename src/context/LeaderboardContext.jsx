@@ -7,6 +7,13 @@ import {
   supabaseKey,
   supabaseUrl,
 } from '../lib/supabase.js';
+import {
+  upsertTeamInDB,
+  upsertTeamsInDB,
+  deleteTeamFromDB,
+  deleteAllTeamsFromDB,
+  syncAllTeamsToDB,
+} from '../lib/supabaseSync.js';
 import { computeRankedTeams, getTeamScore } from '../utils/ranking.jsx';
 
 const STORAGE_KEY = 'uptime_ultimatum_state_v4';
@@ -413,17 +420,42 @@ export function LeaderboardProvider({ children }) {
         patch.gameNumber !== undefined
           ? Math.min(TOTAL_GAMES, Math.max(1, Number(patch.gameNumber)))
           : prev.draft.gameNumber;
+      const prevTeams = prev.draft.teams;
+      const nextTeams = patch.teams ? normalizeTeams(patch.teams) : prev.draft.teams;
       const nextState = {
         ...prev,
         top3DurationSec: patch.top3DurationSec ?? prev.top3DurationSec,
         draft: {
           gameNumber: nextGame,
-          teams: patch.teams ? normalizeTeams(patch.teams) : prev.draft.teams,
+          teams: nextTeams,
         },
       };
       stateRef.current = nextState;
       setState(nextState);
       persistLocal(nextState, 'draft');
+
+      // ── Supabase sync: detect what changed and push to DB ──
+      if (patch.teams) {
+        const prevIds = new Set(prevTeams.map((t) => t.id));
+        const nextIds = new Set(nextTeams.map((t) => t.id));
+        const prevMap = new Map(prevTeams.map((t) => [t.id, t]));
+
+        // Upsert new or changed teams
+        for (const t of nextTeams) {
+          const old = prevMap.get(t.id);
+          if (!old || old.name !== t.name || getTeamScore(old) !== getTeamScore(t)) {
+            upsertTeamInDB(t);
+          }
+        }
+
+        // Delete removed teams
+        for (const id of prevIds) {
+          if (!nextIds.has(id)) {
+            deleteTeamFromDB(id);
+          }
+        }
+      }
+
       return nextState;
     },
     [persistLocal]
@@ -476,6 +508,10 @@ export function LeaderboardProvider({ children }) {
       };
       persistLocal(next, 'release');
       commitAndEmit('release', next);
+
+      // ── Sync released teams to Supabase ──
+      syncAllTeamsToDB(draftTeams);
+
       return next;
     },
     [commitAndEmit, persistLocal]
@@ -546,6 +582,10 @@ export function LeaderboardProvider({ children }) {
     const initial = createInitialState();
     persistLocal(initial, 'state');
     commitAndEmit('state', initial);
+
+    // ── Clear all teams from Supabase ──
+    deleteAllTeamsFromDB();
+
     return initial;
   }, [commitAndEmit, persistLocal]);
 
