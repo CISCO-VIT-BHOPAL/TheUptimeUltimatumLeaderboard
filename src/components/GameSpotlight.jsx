@@ -1,9 +1,10 @@
 import { useEffect, useId, useRef } from 'react';
-import { TOTAL_GAMES, formatGameCode } from '../data/constants.jsx';
+import { formatGameCode, getGameMeta } from '../data/constants.jsx';
+import { GameIcon } from './PixelIcons.jsx';
 
-export function GameSpotlight({ open, gameNumber, durationSec = 3, onDone }) {
+export function GameSpotlight({ open, gameNumber, games = [], durationSec = 5, onDone }) {
   const headingId = useId();
-  const totalMs = Math.max(1000, Number(durationSec || 3) * 1000);
+  const totalMs = Math.max(1000, Number(durationSec || 5) * 1000);
   const onDoneRef = useRef(onDone);
   onDoneRef.current = onDone;
 
@@ -16,6 +17,7 @@ export function GameSpotlight({ open, gameNumber, durationSec = 3, onDone }) {
   }, [open, totalMs, gameNumber]);
 
   const gameCode = formatGameCode(gameNumber);
+  const game = getGameMeta(gameNumber, games);
 
   return (
     <div
@@ -25,11 +27,15 @@ export function GameSpotlight({ open, gameNumber, durationSec = 3, onDone }) {
       aria-labelledby={headingId}
     >
       <span className="game-spotlight-kicker">
-        Round {gameCode} / {formatGameCode(TOTAL_GAMES)}
+        Round {gameCode} / {formatGameCode(games.length || gameNumber)}
       </span>
+      <div className="game-spotlight-icon-box" aria-hidden="true">
+        <GameIcon gameNumber={game.number} size={48} />
+      </div>
       <h2 id={headingId} className="game-spotlight-title">
-        Game {gameCode}
+        {game.name}
       </h2>
+      <p className="game-spotlight-tagline">{game.tagline}</p>
     </div>
   );
 }

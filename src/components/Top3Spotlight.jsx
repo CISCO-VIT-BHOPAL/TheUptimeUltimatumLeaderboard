@@ -1,8 +1,9 @@
 import { useEffect, useId, useRef } from 'react';
-import { formatGameCode } from '../data/constants.jsx';
+import { formatGameCode, getGameMeta } from '../data/constants.jsx';
 import { MedalIcon } from './MedalIcon.jsx';
+import { GameIcon } from './PixelIcons.jsx';
 
-export function Top3Spotlight({ open, top3Teams, gameNumber, durationSec = 4, onDone }) {
+export function Top3Spotlight({ open, top3Teams, gameNumber, games = [], durationSec = 4, onDone }) {
   const headingId = useId();
   const totalMs = Math.max(3000, Math.min(5000, Number(durationSec || 4) * 1000));
   const onDoneRef = useRef(onDone);
@@ -17,6 +18,7 @@ export function Top3Spotlight({ open, top3Teams, gameNumber, durationSec = 4, on
   }, [open, totalMs, gameNumber]);
 
   const gameCode = formatGameCode(gameNumber);
+  const game = getGameMeta(gameNumber, games);
 
   return (
     <div
@@ -26,7 +28,12 @@ export function Top3Spotlight({ open, top3Teams, gameNumber, durationSec = 4, on
       aria-labelledby={headingId}
     >
       <div className="spotlight-header">
-        <span className="spotlight-kicker">Game {gameCode} &bull; Top 3</span>
+        <span className="spotlight-kicker">
+          <GameIcon gameNumber={game.number} size={18} />
+          <span>
+            Game {gameCode}: {game.name} &bull; Top 3
+          </span>
+        </span>
         <h2 id={headingId} className="spotlight-title">
           Top 3 Leaders
         </h2>

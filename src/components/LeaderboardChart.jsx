@@ -9,6 +9,7 @@ export const LeaderboardChart = forwardRef(function LeaderboardChart(
     emptyMessage = 'No teams registered yet.',
     isRacing = false,
     axisMaxOverride = null,
+    axisPaddingFactor = 1,
     renderControls = null,
     getMemberDelta = null,
     ariaLabel = 'Team leaderboard',
@@ -86,7 +87,7 @@ export const LeaderboardChart = forwardRef(function LeaderboardChart(
 
   const maxScore = Math.max(0, ...rankedTeams.map((t) => t.displayScore));
   const computedAxis = computeNiceAxis(maxScore);
-  const axisMax = axisMaxOverride || computedAxis.max;
+  const axisMax = (axisMaxOverride || computedAxis.max) * Math.max(1, Number(axisPaddingFactor) || 1);
   const positions = [0, 25, 50, 75, 100];
 
   return (

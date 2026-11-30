@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { TOTAL_GAMES, formatGameCode } from '../data/constants.jsx';
+import { formatGameCode, getGameMeta } from '../data/constants.jsx';
+import { GameIcon, PixelDownloadIcon, PixelEditIcon, TerminalPixelIcon } from '../components/PixelIcons.jsx';
 import { useLeaderboard } from '../context/LeaderboardContext.jsx';
 import { AmbientBackdrop } from '../components/AmbientBackdrop.jsx';
 import { SiteHeader } from '../components/SiteHeader.jsx';
@@ -44,6 +45,7 @@ export function MemberPage() {
     logout,
     verifyAuth,
     updateDraft,
+    addGame,
     setDraftTeamScore,
     releaseScores,
     discardDraft,
@@ -58,7 +60,8 @@ export function MemberPage() {
   const [resetModalOpen, setResetModalOpen] = useState(false);
   const [authChecked, setAuthChecked] = useState(false);
   const [releasing, setReleasing] = useState(false);
-  const [gameBannerState, setGameBannerState] = useState({ open: false, gameNumber: 1, durationSec: 3 });
+  const [gameNameDraft, setGameNameDraft] = useState('');
+  const [gameBannerState, setGameBannerState] = useState({ open: false, gameNumber: 1, durationSec: 5 });
   const [spotlightState, setSpotlightState] = useState({ open: false, gameNumber: 1, durationSec: 4 });
 
   const chartRef = useRef(null);
@@ -145,8 +148,19 @@ export function MemberPage() {
   }, [state.draft.teams, state.draft.gameNumber, state.released.teams, state.released.gameNumber, releasedMap]);
 
   const handleSelectGameNumber = (nextVal) => {
-    const nextGame = Math.min(TOTAL_GAMES, Math.max(1, Number(nextVal)));
+    const nextGame = Math.min(Math.max(1, state.games.length), Math.max(1, Number(nextVal)));
     updateDraft({ gameNumber: nextGame });
+  };
+
+  const handleAddGame = async (event) => {
+    event.preventDefault();
+    const result = await addGame(gameNameDraft);
+    if (!result.ok) {
+      showToast(result.error, { type: 'error' });
+      return;
+    }
+    setGameNameDraft('');
+    showToast(`Added Game ${result.game.code}: ${result.game.name}.`, { type: 'success' });
   };
 
   const applyScoreChange = useCallback(
@@ -221,6 +235,10 @@ export function MemberPage() {
   };
 
   const handleReplayTop3 = async () => {
+    if (state.games.length === 0) {
+      showToast('Add a game before showing the Top 3.', { type: 'info' });
+      return;
+    }
     if (state.released.teams.length === 0) {
       showToast('Add and release at least one team before showing Top 3.', { type: 'info' });
       return;
@@ -241,17 +259,21 @@ export function MemberPage() {
   };
 
   const handleShowGameBanner = async () => {
+    if (state.games.length === 0) {
+      showToast('Add a game before showing the round.', { type: 'info' });
+      return;
+    }
     stopRace();
-    await announceGame(draftGameNumber, 3);
+    await announceGame(draftGameNumber, 5);
     runViewTransition(() => {
       setSpotlightState((prev) => ({ ...prev, open: false }));
       setGameBannerState({
         open: true,
         gameNumber: draftGameNumber,
-        durationSec: 3,
+        durationSec: 5,
       });
     });
-    showToast(`Updated to Game ${formatGameCode(draftGameNumber)} and showing for 3s.`, {
+    showToast(`Updated to Game ${formatGameCode(draftGameNumber)} and showing for 5s.`, {
       type: 'success',
     });
   };
@@ -289,7 +311,7 @@ export function MemberPage() {
           ? getTeamScore(draftTeam)
           : getTeamScore(team);
 
-      return (
+  return (
         <div className="member-row-controls">
           <button
             type="button"
@@ -329,6 +351,16 @@ export function MemberPage() {
           <button
             type="button"
             className="nudge-btn"
+            aria-label={`Add 5 to ${team.name} score`}
+            title="Add 5 points"
+            disabled={isRacing}
+            onClick={() => applyScoreChange(team.id, draftScore + 5)}
+          >
+            +5
+          </button>
+          <button
+            type="button"
+            className="nudge-btn"
             aria-label={`Add 10 to ${team.name} score`}
             disabled={isRacing}
             onClick={() => applyScoreChange(team.id, draftScore + 10)}
@@ -351,21 +383,16 @@ export function MemberPage() {
             disabled={isRacing}
             onClick={() => setTeamModalState({ open: true, team: draftTeam || team })}
           >
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path
-                d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5Z"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
+            <PixelEditIcon size={15} />
           </button>
         </div>
       );
     },
     [draftMap, isRacing, applyScoreChange]
   );
+
+  const draftGame = getGameMeta(draftGameNumber, state.games);
+  const releasedGame = getGameMeta(state.released.gameNumber, state.games);
 
   return (
     <>
@@ -402,38 +429,80 @@ export function MemberPage() {
         <main id="main-content" className="main-content is-member-mode" tabIndex={-1} hidden={!isAuthenticated}>
           <div className="board-hero-bar">
             <div className="game-stepper-row">
-              <h2 id="board-heading" className="board-heading-display">
-                Game {formatGameCode(draftGameNumber)}
-              </h2>
-              <div className="game-stepper" role="group" aria-label="Change game number">
-                <button
-                  type="button"
-                  className="nudge-btn"
-                  aria-label="Previous game number"
-                  disabled={draftGameNumber <= 1}
-                  onClick={() => handleSelectGameNumber(draftGameNumber - 1)}
-                >
-                  &minus;
-                </button>
-                <button
-                  type="button"
-                  className="nudge-btn"
-                  aria-label="Next game number"
-                  disabled={draftGameNumber >= TOTAL_GAMES}
-                  onClick={() => handleSelectGameNumber(draftGameNumber + 1)}
-                >
-                  +
-                </button>
+              <div className="game-badge-card">
+                <span className="game-badge-icon" aria-hidden="true">
+                  {state.games.length
+                    ? <GameIcon gameNumber={draftGame.number} size={26} />
+                    : <TerminalPixelIcon size={26} />}
+                </span>
+                <div className="game-badge-text">
+                  <span className="game-badge-round">
+                    {state.games.length
+                      ? `Draft Round ${draftGame.code} / ${formatGameCode(state.games.length)}`
+                      : 'No games added yet'}
+                  </span>
+                  <h2 id="board-heading" className="board-heading-display">
+                    {state.games.length ? draftGame.name : 'Add your first game'}
+                  </h2>
+                </div>
+              </div>
+              <div className="game-stepper">
                 <button
                   type="button"
                   className="btn-pill btn-sm"
                   onClick={handleShowGameBanner}
+                  disabled={!state.games.length}
                 >
-                  Show Game {formatGameCode(draftGameNumber)} (3s)
+                  Show {state.games.length ? draftGame.name : 'game'} (3s)
                 </button>
               </div>
             </div>
           </div>
+
+          <section className="game-manager-panel" aria-labelledby="game-manager-heading">
+            <div className="game-manager-heading-row">
+              <div>
+                <span className="section-kicker">Round setup</span>
+                <h2 id="game-manager-heading">Games</h2>
+              </div>
+              <span className="game-count-chip">
+                {state.games.length} {state.games.length === 1 ? 'game' : 'games'} added
+              </span>
+            </div>
+            <form className="game-add-form" onSubmit={handleAddGame}>
+              <label className="visually-hidden" htmlFor="new-game-name">Game name</label>
+              <input
+                id="new-game-name"
+                className="input-control"
+                type="text"
+                maxLength={48}
+                placeholder="Enter a game name"
+                value={gameNameDraft}
+                onChange={(event) => setGameNameDraft(event.target.value)}
+              />
+              <button type="submit" className="btn-pill btn-primary-glow btn-sm" disabled={!gameNameDraft.trim()}>
+                + Add Game
+              </button>
+            </form>
+            {state.games.length ? (
+              <div className="game-select-list" role="group" aria-label="Select round to score">
+                {state.games.map((game) => (
+                  <button
+                    key={game.number}
+                    type="button"
+                    className="game-select-chip"
+                    aria-pressed={draftGameNumber === game.number}
+                    onClick={() => handleSelectGameNumber(game.number)}
+                  >
+                    <span>{game.code}</span>
+                    <strong>{game.name}</strong>
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <p className="game-manager-empty">Add a game to open scoring and release controls.</p>
+            )}
+          </section>
 
           <div className="member-toolbar">
             <div className="member-toolbar-left">
@@ -441,6 +510,7 @@ export function MemberPage() {
                 type="button"
                 className="btn-pill btn-primary-glow btn-sm"
                 onClick={() => setTeamModalState({ open: true, team: null })}
+                disabled={!state.games.length}
               >
                 + Add Team
               </button>
@@ -475,21 +545,13 @@ export function MemberPage() {
                 }
                 disabled={state.released.teams.length === 0}
               >
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                  <path
-                    d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
+                <PixelDownloadIcon size={15} />
                 Download CSV
               </button>
             </div>
             <div className="member-toolbar-right">
               <span className="status-chip">
-                Public Screen: Game {formatGameCode(state.released.gameNumber)}
+                Public: {state.games.length ? `${releasedGame.code} ${releasedGame.name}` : 'No game'}
               </span>
             </div>
           </div>
@@ -500,7 +562,9 @@ export function MemberPage() {
                 <LeaderboardChart
                   ref={chartRef}
                   rankedTeams={displayedTeams}
-                  emptyMessage='No teams yet. Click "+ Add Team" to add competing teams.'
+                  emptyMessage={state.games.length
+                    ? 'No teams yet. Click "+ Add Team" to add competing teams.'
+                    : 'Add your first game above to start scoring.'}
                   isRacing={isRacing}
                   axisMaxOverride={raceState?.axisMax || null}
                   renderControls={renderMemberRowControls}
@@ -513,6 +577,7 @@ export function MemberPage() {
                 open={spotlightState.open}
                 top3Teams={releasedRanked.slice(0, 3)}
                 gameNumber={spotlightState.gameNumber}
+                games={state.games}
                 durationSec={spotlightState.durationSec}
                 onDone={() =>
                   runViewTransition(() => setSpotlightState((prev) => ({ ...prev, open: false })))
@@ -522,6 +587,7 @@ export function MemberPage() {
               <GameSpotlight
                 open={gameBannerState.open}
                 gameNumber={gameBannerState.gameNumber}
+                games={state.games}
                 durationSec={gameBannerState.durationSec}
                 onDone={() =>
                   runViewTransition(() => setGameBannerState((prev) => ({ ...prev, open: false })))
@@ -555,7 +621,7 @@ export function MemberPage() {
               <button
                 type="button"
                 className="btn-pill btn-primary-glow"
-                disabled={releasing || isRacing}
+                disabled={releasing || isRacing || !state.games.length}
                 onClick={handleReleaseScore}
               >
                 {releasing || isRacing ? 'Releasing...' : 'Release Score ↗'}

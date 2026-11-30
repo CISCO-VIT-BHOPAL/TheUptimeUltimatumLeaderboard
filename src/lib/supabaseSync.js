@@ -1,15 +1,18 @@
 /**
- * Supabase ↔ Teams sync helpers.
+ * Supabase <-> Leaderboard sync helpers.
  *
- * Every write (insert / update / delete) is fire-and-forget:
- * it updates Supabase in the background and logs errors to the console
- * so the UI stays snappy and localStorage remains the primary state.
+ * - `teams` stores the released team list & scores.
+ * - `leaderboard_state` ('main' row) stores the active game number,
+ *   Top 3 duration, and live triggers (lastRelease, spotlightTrigger, gameBannerTrigger)
+ *   so public screens on any device stay synced in real time.
  */
 import { isSupabaseConfigured, supabase } from './supabase.js';
 
-// ── Reads ────────────────────────────────────────────────────────
+const STATE_ROW_ID = 'main';
 
-/** Fetch all teams from Supabase, sorted by score descending. */
+// ── Reads ──────────────────────────────────────────────────────────────────
+
+/** Fetch all released teams from Supabase, sorted by score descending. */
 export async function fetchTeamsFromDB() {
   if (!isSupabaseConfigured || !supabase) return null;
   const { data, error } = await supabase
@@ -20,68 +23,63 @@ export async function fetchTeamsFromDB() {
     console.warn('[supabaseSync] fetchTeams error:', error.message);
     return null;
   }
-  return data; // Array<{ id, name, score }>
+  return data;
 }
 
-// ── Writes (fire-and-forget) ─────────────────────────────────────
-
-/** Upsert a single team (insert or update). */
-export async function upsertTeamInDB(team) {
-  if (!isSupabaseConfigured || !supabase) return;
-  const { error } = await supabase
-    .from('teams')
-    .upsert(
-      { id: team.id, name: team.name, score: team.score ?? 0 },
-      { onConflict: 'id' }
-    );
+/** Fetch the shared leaderboard_state ('main') row from Supabase. */
+export async function fetchLeaderboardStateFromDB() {
+  if (!isSupabaseConfigured || !supabase) return null;
+  const { data, error } = await supabase
+    .from('leaderboard_state')
+    .select('id, game_number, games, top3_duration_sec, released_at, last_release, spotlight_trigger, game_banner_trigger')
+    .eq('id', STATE_ROW_ID)
+    .maybeSingle();
   if (error) {
-    console.warn('[supabaseSync] upsertTeam error:', error.message);
+    console.warn('[supabaseSync] fetchLeaderboardState error:', error.message);
+    return null;
   }
+  return data;
 }
 
-/** Upsert many teams at once (used by releaseScores). */
+// ── Writes ─────────────────────────────────────────────────────────────────
+
+/** Upsert many teams at once. */
 export async function upsertTeamsInDB(teams) {
-  if (!isSupabaseConfigured || !supabase || !teams?.length) return;
+  if (!isSupabaseConfigured || !supabase) return { ok: false, error: 'Supabase not configured.' };
+  if (!teams || teams.length === 0) return { ok: true };
   const rows = teams.map((t) => ({
     id: t.id,
     name: t.name,
-    score: t.score ?? 0,
+    score: Math.max(0, Math.round(Number(t.score ?? 0))),
   }));
-  const { error } = await supabase
-    .from('teams')
-    .upsert(rows, { onConflict: 'id' });
+  const { error } = await supabase.from('teams').upsert(rows, { onConflict: 'id' });
   if (error) {
     console.warn('[supabaseSync] upsertTeams error:', error.message);
+    return { ok: false, error: error.message };
   }
-}
-
-/** Delete a team by id. */
-export async function deleteTeamFromDB(teamId) {
-  if (!isSupabaseConfigured || !supabase) return;
-  const { error } = await supabase.from('teams').delete().eq('id', teamId);
-  if (error) {
-    console.warn('[supabaseSync] deleteTeam error:', error.message);
-  }
+  return { ok: true };
 }
 
 /** Delete all teams (used by resetDemo). */
 export async function deleteAllTeamsFromDB() {
-  if (!isSupabaseConfigured || !supabase) return;
-  // Delete every row — neq filters to match all rows
+  if (!isSupabaseConfigured || !supabase) return { ok: false, error: 'Supabase not configured.' };
   const { error } = await supabase.from('teams').delete().neq('id', '');
   if (error) {
     console.warn('[supabaseSync] deleteAllTeams error:', error.message);
+    return { ok: false, error: error.message };
   }
+  return { ok: true };
 }
 
-/** Sync the full team list: upsert current teams + delete stale ones. */
+/** Sync the full released team list: upsert current teams + delete stale ones. */
 export async function syncAllTeamsToDB(teams) {
-  if (!isSupabaseConfigured || !supabase || !teams) return;
+  if (!isSupabaseConfigured || !supabase || !teams) {
+    return { ok: false, error: 'Supabase not configured.' };
+  }
 
-  // 1. Upsert all current teams
-  await upsertTeamsInDB(teams);
+  const upsertRes = await upsertTeamsInDB(teams);
+  if (!upsertRes.ok) return upsertRes;
 
-  // 2. Delete teams in DB that are no longer in the local list
   const currentIds = new Set(teams.map((t) => t.id));
   const existing = await fetchTeamsFromDB();
   if (existing) {
@@ -90,7 +88,77 @@ export async function syncAllTeamsToDB(teams) {
       const { error } = await supabase.from('teams').delete().in('id', staleIds);
       if (error) {
         console.warn('[supabaseSync] cleanup stale teams error:', error.message);
+        return { ok: false, error: error.message };
       }
     }
   }
+  return { ok: true };
+}
+
+/** Upsert the shared leaderboard_state ('main') row in Supabase. */
+export async function upsertLeaderboardStateInDB({
+  gameNumber,
+  games,
+  top3DurationSec,
+  releasedAt,
+  lastRelease,
+  spotlightTrigger,
+  gameBannerTrigger,
+}) {
+  if (!isSupabaseConfigured || !supabase) {
+    return { ok: false, error: 'Supabase not configured.' };
+  }
+  const payload = {
+    id: STATE_ROW_ID,
+    game_number: Number(gameNumber || 1),
+    games: Array.isArray(games) ? games : [],
+    top3_duration_sec: Number(top3DurationSec || 4),
+    released_at: releasedAt || new Date().toISOString(),
+    last_release: lastRelease ?? null,
+    spotlight_trigger: spotlightTrigger ?? null,
+    game_banner_trigger: gameBannerTrigger ?? null,
+    updated_at: new Date().toISOString(),
+  };
+  const { error } = await supabase
+    .from('leaderboard_state')
+    .upsert(payload, { onConflict: 'id' });
+  if (error) {
+    console.warn('[supabaseSync] upsertLeaderboardState error:', error.message);
+    return { ok: false, error: error.message };
+  }
+  return { ok: true };
+}
+
+// ── Realtime Subscription ──────────────────────────────────────────────────
+
+/**
+ * Subscribe to cross-device changes on `teams` and `leaderboard_state`.
+ * Returns an unsubscribe function.
+ */
+export function subscribeToLeaderboardRealtime({ onTeamsChange, onStateChange }) {
+  if (!isSupabaseConfigured || !supabase) return () => {};
+
+  const channel = supabase
+    .channel('uptime-ultimatum-realtime')
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'teams' },
+      () => {
+        onTeamsChange?.();
+      }
+    )
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'leaderboard_state', filter: `id=eq.${STATE_ROW_ID}` },
+      (payload) => {
+        if (payload?.new) {
+          onStateChange?.(payload.new);
+        }
+      }
+    )
+    .subscribe();
+
+  return () => {
+    supabase.removeChannel(channel);
+  };
 }

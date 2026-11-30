@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { formatGameCode } from '../data/constants.jsx';
+import { formatGameCode, getGameMeta } from '../data/constants.jsx';
+import { GameIcon, PixelLockIcon, PixelSparkleIcon, TerminalPixelIcon } from '../components/PixelIcons.jsx';
 import { useLeaderboard } from '../context/LeaderboardContext.jsx';
 import { AmbientBackdrop } from '../components/AmbientBackdrop.jsx';
 import { SiteHeader } from '../components/SiteHeader.jsx';
 import { LeaderboardChart } from '../components/LeaderboardChart.jsx';
 import { Top3Spotlight } from '../components/Top3Spotlight.jsx';
 import { GameSpotlight } from '../components/GameSpotlight.jsx';
+import { PixelMascots } from '../components/PixelMascots.jsx';
 import { LoginModal } from '../components/LoginModal.jsx';
 import { computeRankedTeams } from '../utils/ranking.jsx';
 import { runViewTransition } from '../utils/domHelpers.jsx';
@@ -15,6 +17,7 @@ import { useReleaseRace } from '../utils/useReleaseRace.jsx';
 const SEEN_RELEASE_KEY = 'uptime_seen_release_id';
 const SEEN_SPOTLIGHT_KEY = 'uptime_seen_spotlight_id';
 const SEEN_GAME_BANNER_KEY = 'uptime_seen_game_banner_id';
+const TEAMS_PER_PAGE = 10;
 
 export function PublicPage() {
   const navigate = useNavigate();
@@ -31,8 +34,9 @@ export function PublicPage() {
   } = useLeaderboard();
 
   const [loginOpen, setLoginOpen] = useState(false);
+  const [leaderboardPage, setLeaderboardPage] = useState(0);
   const [spotlightState, setSpotlightState] = useState({ open: false, gameNumber: 1, durationSec: 4 });
-  const [gameBannerState, setGameBannerState] = useState({ open: false, gameNumber: 1, durationSec: 3 });
+  const [gameBannerState, setGameBannerState] = useState({ open: false, gameNumber: 1, durationSec: 5 });
 
   const chartRef = useRef(null);
   const lastSeqHandledRef = useRef(0);
@@ -66,6 +70,20 @@ export function PublicPage() {
 
   const displayedTeams = raceState ? raceState.teams : steadyRankedTeams;
   const top3Teams = useMemo(() => steadyRankedTeams.slice(0, 3), [steadyRankedTeams]);
+  const pageCount = Math.max(1, Math.ceil(displayedTeams.length / TEAMS_PER_PAGE));
+  const activePage = Math.min(leaderboardPage, pageCount - 1);
+  const pageTeams = useMemo(
+    () => displayedTeams.slice(activePage * TEAMS_PER_PAGE, (activePage + 1) * TEAMS_PER_PAGE),
+    [displayedTeams, activePage]
+  );
+
+  useEffect(() => {
+    setLeaderboardPage(0);
+  }, [releasedGameNum]);
+
+  useEffect(() => {
+    setLeaderboardPage((page) => Math.min(page, pageCount - 1));
+  }, [pageCount]);
 
   const triggerReleaseSequence = useCallback(
     (relMeta, nextReleasedTeams) => {
@@ -94,7 +112,7 @@ export function PublicPage() {
         setGameBannerState({
           open: true,
           gameNumber: bannerMeta.gameNumber,
-          durationSec: bannerMeta.durationSec || 3,
+          durationSec: bannerMeta.durationSec || 5,
         });
       });
       announcePolite(`Now starting Game ${formatGameCode(bannerMeta.gameNumber)}.`);
@@ -198,10 +216,6 @@ export function PublicPage() {
 
     if (liveEvent.type === 'state') {
       stopRace();
-      runViewTransition(() => {
-        setGameBannerState((prev) => ({ ...prev, open: false }));
-        setSpotlightState((prev) => ({ ...prev, open: false }));
-      });
     }
   }, [liveEvent, triggerReleaseSequence, triggerGameBanner, stopRace]);
 
@@ -227,6 +241,7 @@ export function PublicPage() {
   };
 
   const overlayActive = spotlightState.open || gameBannerState.open;
+  const currentGame = state.games.length ? getGameMeta(releasedGameNum, state.games) : null;
 
   return (
     <>
@@ -240,14 +255,7 @@ export function PublicPage() {
         <SiteHeader
           actions={
             <button type="button" className="btn-pill" onClick={handleLoginClick}>
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <path
-                  d="M7 11V7a5 5 0 0 1 10 0v4M6 11h12a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2Z"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                />
-              </svg>
+              <PixelLockIcon size={15} />
               <span>{isAuthenticated ? 'Admin Console ↗' : 'Admin Login'}</span>
             </button>
           }
@@ -255,20 +263,44 @@ export function PublicPage() {
 
         <main id="main-content" className="main-content" tabIndex={-1}>
           <div className="board-hero-bar">
-            <h2 id="board-heading" className="board-heading-display">
-              Game {formatGameCode(releasedGameNum)}
-            </h2>
+            <div className="game-badge-card">
+              <span className="game-badge-icon" aria-hidden="true">
+                  {currentGame
+                    ? <GameIcon gameNumber={currentGame.number} size={26} />
+                    : <TerminalPixelIcon size={26} />}
+              </span>
+              <div className="game-badge-text">
+                <span className="game-badge-round">
+                  {currentGame
+                    ? `Round ${currentGame.code} / ${formatGameCode(state.games.length)}`
+                    : 'Game list not set'}
+                </span>
+                <h2 id="board-heading" className="board-heading-display">
+                  {currentGame?.name || 'Awaiting first game'}
+                </h2>
+              </div>
+            </div>
+
+            <div className="motto-strip" aria-label="Event motto">
+              <PixelSparkleIcon size={14} />
+              <span>OUTSMART. OUTPLAY. OUTLAST.</span>
+              <PixelSparkleIcon size={14} />
+            </div>
           </div>
 
           <section className="board-panel" aria-labelledby="board-heading">
+            <img className="arcade-wheel-art" src="/arcade-wheel.png" alt="" aria-hidden="true" />
             <div className="board-stage">
               <div id="leaderboard-view" hidden={overlayActive}>
                 <LeaderboardChart
                   ref={chartRef}
-                  rankedTeams={displayedTeams}
-                  emptyMessage="No teams added yet. Teams will appear here once added from Admin Login."
+                  rankedTeams={pageTeams}
+                  emptyMessage={state.games.length
+                    ? 'No teams added yet. Teams will appear here once added from Admin Login.'
+                    : 'The admin can add the first game from the Admin Console.'}
                   isRacing={isRacing}
                   axisMaxOverride={raceState?.axisMax || null}
+                  axisPaddingFactor={1.4}
                   ariaLabel="Team leaderboard"
                 />
               </div>
@@ -277,6 +309,7 @@ export function PublicPage() {
                 open={spotlightState.open}
                 top3Teams={top3Teams}
                 gameNumber={spotlightState.gameNumber}
+                games={state.games}
                 durationSec={spotlightState.durationSec}
                 onDone={handleCloseSpotlight}
               />
@@ -284,12 +317,50 @@ export function PublicPage() {
               <GameSpotlight
                 open={gameBannerState.open}
                 gameNumber={gameBannerState.gameNumber}
+                games={state.games}
                 durationSec={gameBannerState.durationSec}
                 onDone={handleCloseGameBanner}
               />
             </div>
+
+            {!overlayActive && displayedTeams.length > TEAMS_PER_PAGE && (
+              <nav className="leaderboard-pagination" aria-label="Leaderboard pages">
+                <span className="leaderboard-pagination-range">
+                  Showing <strong>{activePage * TEAMS_PER_PAGE + 1}&ndash;{Math.min((activePage + 1) * TEAMS_PER_PAGE, displayedTeams.length)}</strong>
+                  {' '}of <strong>{displayedTeams.length}</strong> teams
+                </span>
+                <div className="leaderboard-pagination-controls">
+                  <button
+                    type="button"
+                    className="leaderboard-page-btn"
+                    onClick={() => setLeaderboardPage((page) => Math.max(0, page - 1))}
+                    disabled={activePage === 0}
+                    aria-label="Show previous 10 teams"
+                  >
+                    Previous
+                  </button>
+                  <span className="leaderboard-page-count" aria-live="polite">
+                    Page {activePage + 1} / {pageCount}
+                  </span>
+                  <button
+                    type="button"
+                    className="leaderboard-page-btn"
+                    onClick={() => setLeaderboardPage((page) => Math.min(page + 1, pageCount - 1))}
+                    disabled={activePage >= pageCount - 1}
+                    aria-label="Show next 10 teams"
+                  >
+                    Next
+                  </button>
+                </div>
+              </nav>
+            )}
           </section>
         </main>
+
+        <footer className="arcade-footer">
+          <strong>Cisco Community VITB</strong> &bull; samVITya &bull; Office of Students&rsquo; Welfare &bull; VIT Bhopal University
+        </footer>
+        <PixelMascots />
       </div>
 
       <LoginModal

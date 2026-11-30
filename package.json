@@ -2,7 +2,7 @@
   "name": "uptime-ultimatum-leaderboard",
   "version": "1.0.0",
   "private": true,
-  "description": "Live 6-game leaderboard and member scoring console for The Uptime Ultimatum (Cisco Community VITB)",
+  "description": "Live event leaderboard and member scoring console for The Uptime Ultimatum (Cisco Community VITB)",
   "type": "module",
   "scripts": {
     "dev": "vite",

@@ -1,26 +1,27 @@
 export function MedalIcon({ place }) {
   if (place === 1) {
     return (
-      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        <path
-          d="M5 15h14l1-8-4.5 3.5L12 5l-3.5 5.5L4 7l1 8Zm0 3h14"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinejoin="round"
-          strokeLinecap="round"
-        />
+      <svg viewBox="0 0 16 16" shapeRendering="crispEdges" aria-hidden="true">
+        {/* Pixel crown */}
+        <rect x="2" y="3" width="2" height="2" fill="currentColor" />
+        <rect x="7" y="2" width="2" height="3" fill="currentColor" />
+        <rect x="12" y="3" width="2" height="2" fill="currentColor" />
+        <rect x="2" y="5" width="12" height="6" fill="currentColor" />
+        <rect x="4" y="6" width="2" height="2" fill="#120624" opacity="0.35" />
+        <rect x="10" y="6" width="2" height="2" fill="#120624" opacity="0.35" />
+        <rect x="2" y="12" width="12" height="2" fill="currentColor" />
       </svg>
     );
   }
   return (
-    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path
-        d="M12 15a5 5 0 1 0 0-10 5 5 0 0 0 0 10Zm-3-1-2 6 5-2 5 2-2-6"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinejoin="round"
-        strokeLinecap="round"
-      />
+    <svg viewBox="0 0 16 16" shapeRendering="crispEdges" aria-hidden="true">
+      {/* Pixel star medal */}
+      <rect x="7" y="1" width="2" height="14" fill="currentColor" />
+      <rect x="1" y="6" width="14" height="2" fill="currentColor" />
+      <rect x="4" y="4" width="8" height="7" fill="currentColor" />
+      <rect x="3" y="11" width="3" height="4" fill="currentColor" />
+      <rect x="10" y="11" width="3" height="4" fill="currentColor" />
+      <rect x="6" y="6" width="4" height="3" fill="#120624" opacity="0.25" />
     </svg>
   );
 }

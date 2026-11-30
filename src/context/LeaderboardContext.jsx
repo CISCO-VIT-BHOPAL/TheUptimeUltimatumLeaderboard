@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { createInitialState, TOTAL_GAMES } from '../data/constants.jsx';
+import { createInitialState, normalizeGames } from '../data/constants.jsx';
 import {
   isSupabaseConfigured,
   SUPABASE_CONFIG_ERROR,
@@ -8,11 +8,12 @@ import {
   supabaseUrl,
 } from '../lib/supabase.js';
 import {
-  upsertTeamInDB,
-  upsertTeamsInDB,
-  deleteTeamFromDB,
+  fetchTeamsFromDB,
+  fetchLeaderboardStateFromDB,
   deleteAllTeamsFromDB,
   syncAllTeamsToDB,
+  upsertLeaderboardStateInDB,
+  subscribeToLeaderboardRealtime,
 } from '../lib/supabaseSync.js';
 import { computeRankedTeams, getTeamScore } from '../utils/ranking.jsx';
 
@@ -82,25 +83,43 @@ function normalizeTeams(teams) {
   }));
 }
 
+function normalizeGameNumber(value, games) {
+  return Math.min(Math.max(1, games.length), Math.max(1, Number(value || 1)));
+}
+
 function normalizeState(raw) {
   const fresh = createInitialState();
   if (!raw || !raw.released || !raw.draft) return fresh;
+  const games = normalizeGames(raw.games);
   return {
-    version: 4,
+    version: 5,
+    games,
     top3DurationSec: [3, 4, 5].includes(Number(raw.top3DurationSec)) ? Number(raw.top3DurationSec) : 4,
     released: {
-      gameNumber: Math.min(TOTAL_GAMES, Math.max(1, Number(raw.released.gameNumber || 1))),
+      gameNumber: normalizeGameNumber(raw.released.gameNumber, games),
       teams: normalizeTeams(raw.released.teams),
       releasedAt: raw.released.releasedAt || new Date().toISOString(),
     },
     draft: {
-      gameNumber: Math.min(TOTAL_GAMES, Math.max(1, Number(raw.draft.gameNumber || 1))),
+      gameNumber: normalizeGameNumber(raw.draft.gameNumber, games),
       teams: normalizeTeams(raw.draft.teams),
     },
     lastRelease: raw.lastRelease || null,
     spotlightTrigger: raw.spotlightTrigger || null,
     gameBannerTrigger: raw.gameBannerTrigger || null,
   };
+}
+
+function isDraftDirtyState(st) {
+  if (!st?.draft || !st?.released) return false;
+  if (Number(st.draft.gameNumber) !== Number(st.released.gameNumber)) return true;
+  if (st.draft.teams.length !== st.released.teams.length) return true;
+  const relMap = new Map(st.released.teams.map((t) => [t.id, t]));
+  for (const dt of st.draft.teams) {
+    const rt = relMap.get(dt.id);
+    if (!rt || rt.name !== dt.name || getTeamScore(rt) !== getTeamScore(dt)) return true;
+  }
+  return false;
 }
 
 function loadLocalState() {
@@ -275,8 +294,90 @@ export function LeaderboardProvider({ children }) {
 
     let active = true;
     let authSubscription = null;
+    let unsubscribeRealtime = () => {};
+
+    const syncFromRemote = async (remoteStateRow = null, { emitIfNew = false } = {}) => {
+      if (!isSupabaseConfigured || !supabase || !active) return;
+      const [dbTeams, dbState] = await Promise.all([
+        fetchTeamsFromDB(),
+        remoteStateRow ? Promise.resolve(remoteStateRow) : fetchLeaderboardStateFromDB(),
+      ]);
+      if (!active) return;
+      if (dbTeams === null && dbState === null) return;
+
+      const cur = stateRef.current;
+      const nextGames = Array.isArray(dbState?.games)
+        ? normalizeGames(dbState.games)
+        : cur.games;
+      const nextTeams = dbTeams !== null ? normalizeTeams(dbTeams) : cur.released.teams;
+      const nextGame =
+        dbState?.game_number !== undefined
+          ? normalizeGameNumber(dbState.game_number, nextGames)
+          : cur.released.gameNumber;
+      const nextTop3Sec =
+        dbState?.top3_duration_sec !== undefined && [3, 4, 5].includes(Number(dbState.top3_duration_sec))
+          ? Number(dbState.top3_duration_sec)
+          : cur.top3DurationSec;
+      const nextLastRelease = dbState ? dbState.last_release ?? null : cur.lastRelease;
+      const nextSpotlight = dbState ? dbState.spotlight_trigger ?? null : cur.spotlightTrigger;
+      const nextGameBanner = dbState ? dbState.game_banner_trigger ?? null : cur.gameBannerTrigger;
+      const nextReleasedAt = dbState?.released_at || cur.released.releasedAt;
+
+      const keepLocalDraft = isDraftDirtyState(cur);
+      const merged = normalizeState({
+        ...cur,
+        games: nextGames,
+        top3DurationSec: nextTop3Sec,
+        released: {
+          gameNumber: nextGame,
+          teams: nextTeams,
+          releasedAt: nextReleasedAt,
+        },
+        draft: keepLocalDraft
+          ? cur.draft
+          : {
+              gameNumber: nextGame,
+              teams: nextTeams,
+            },
+        lastRelease: nextLastRelease,
+        spotlightTrigger: nextSpotlight,
+        gameBannerTrigger: nextGameBanner,
+      });
+
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
+
+      if (emitIfNew) {
+        if (nextLastRelease?.id && nextLastRelease.id !== cur.lastRelease?.id) {
+          commitAndEmit('release', merged);
+          return;
+        }
+        if (nextGameBanner?.id && nextGameBanner.id !== cur.gameBannerTrigger?.id) {
+          commitAndEmit('game_banner', merged);
+          return;
+        }
+        if (nextSpotlight?.id && nextSpotlight.id !== cur.spotlightTrigger?.id) {
+          commitAndEmit('spotlight', merged);
+          return;
+        }
+        commitAndEmit('state', merged);
+      } else {
+        stateRef.current = merged;
+        setState(merged);
+      }
+    };
 
     if (isSupabaseConfigured && supabase) {
+      syncFromRemote(null, { emitIfNew: false });
+
+      unsubscribeRealtime = subscribeToLeaderboardRealtime({
+        onTeamsChange: () => {
+          syncFromRemote(null, { emitIfNew: false });
+        },
+        onStateChange: (row) => {
+          syncFromRemote(row, { emitIfNew: true });
+        },
+      });
+
       supabase.auth
         .getSession()
         .then(async ({ data }) => {
@@ -325,6 +426,7 @@ export function LeaderboardProvider({ children }) {
 
     return () => {
       active = false;
+      unsubscribeRealtime();
       authSubscription?.unsubscribe();
       channelRef.current?.close();
       window.removeEventListener('storage', onStorage);
@@ -418,9 +520,8 @@ export function LeaderboardProvider({ children }) {
         typeof patchOrUpdater === 'function' ? patchOrUpdater(prev) : patchOrUpdater;
       const nextGame =
         patch.gameNumber !== undefined
-          ? Math.min(TOTAL_GAMES, Math.max(1, Number(patch.gameNumber)))
+          ? normalizeGameNumber(patch.gameNumber, prev.games)
           : prev.draft.gameNumber;
-      const prevTeams = prev.draft.teams;
       const nextTeams = patch.teams ? normalizeTeams(patch.teams) : prev.draft.teams;
       const nextState = {
         ...prev,
@@ -432,29 +533,8 @@ export function LeaderboardProvider({ children }) {
       };
       stateRef.current = nextState;
       setState(nextState);
+      // Draft edits stay local until Release Score is clicked
       persistLocal(nextState, 'draft');
-
-      // ── Supabase sync: detect what changed and push to DB ──
-      if (patch.teams) {
-        const prevIds = new Set(prevTeams.map((t) => t.id));
-        const nextIds = new Set(nextTeams.map((t) => t.id));
-        const prevMap = new Map(prevTeams.map((t) => [t.id, t]));
-
-        // Upsert new or changed teams
-        for (const t of nextTeams) {
-          const old = prevMap.get(t.id);
-          if (!old || old.name !== t.name || getTeamScore(old) !== getTeamScore(t)) {
-            upsertTeamInDB(t);
-          }
-        }
-
-        // Delete removed teams
-        for (const id of prevIds) {
-          if (!nextIds.has(id)) {
-            deleteTeamFromDB(id);
-          }
-        }
-      }
 
       return nextState;
     },
@@ -473,6 +553,49 @@ export function LeaderboardProvider({ children }) {
     [updateDraft]
   );
 
+  const syncStateToSupabase = useCallback(
+    async (nextState) => {
+      if (!isSupabaseConfigured || !supabase) return;
+      const res = await upsertLeaderboardStateInDB({
+        gameNumber: nextState.released.gameNumber,
+        games: nextState.games,
+        top3DurationSec: nextState.top3DurationSec,
+        releasedAt: nextState.released.releasedAt,
+        lastRelease: nextState.lastRelease,
+        spotlightTrigger: nextState.spotlightTrigger,
+        gameBannerTrigger: nextState.gameBannerTrigger,
+      });
+      if (!res.ok) {
+        showToast(`Supabase state sync failed: ${res.error}`, { type: 'error', durationMs: 6000 });
+      }
+    },
+    [showToast]
+  );
+
+  const addGame = useCallback(
+    async (rawName) => {
+      const name = String(rawName || '').trim();
+      if (!name) return { ok: false, error: 'Enter a game name first.' };
+
+      const cur = stateRef.current;
+      if (cur.games.some((game) => game.name.toLocaleLowerCase() === name.toLocaleLowerCase())) {
+        return { ok: false, error: 'A game with that name already exists.' };
+      }
+
+      const games = [...cur.games, { number: cur.games.length + 1, name }];
+      const next = {
+        ...cur,
+        games: normalizeGames(games),
+        draft: { ...cur.draft, gameNumber: games.length },
+      };
+      persistLocal(next, 'state');
+      commitAndEmit('state', next);
+      await syncStateToSupabase(next);
+      return { ok: true, game: next.games[next.games.length - 1] };
+    },
+    [commitAndEmit, persistLocal, syncStateToSupabase]
+  );
+
   const releaseScores = useCallback(
     (payload = {}) => {
       const cur = stateRef.current;
@@ -481,10 +604,7 @@ export function LeaderboardProvider({ children }) {
         name: t.name,
         total: t.displayScore,
       }));
-      const gameNumber = Math.min(
-        TOTAL_GAMES,
-        Math.max(1, Number(payload.gameNumber ?? cur.draft.gameNumber))
-      );
+      const gameNumber = normalizeGameNumber(payload.gameNumber ?? cur.draft.gameNumber, cur.games);
       const draftTeams = normalizeTeams(payload.teams ?? cur.draft.teams);
       const releasedAt = new Date().toISOString();
       const next = {
@@ -509,12 +629,19 @@ export function LeaderboardProvider({ children }) {
       persistLocal(next, 'release');
       commitAndEmit('release', next);
 
-      // ── Sync released teams to Supabase ──
-      syncAllTeamsToDB(draftTeams);
+      // Sync released teams first, then state so Realtime clients fetch updated teams
+      if (isSupabaseConfigured && supabase) {
+        syncAllTeamsToDB(draftTeams).then((res) => {
+          if (!res.ok) {
+            showToast(`Supabase teams sync failed: ${res.error}`, { type: 'error', durationMs: 6000 });
+          }
+          syncStateToSupabase(next);
+        });
+      }
 
       return next;
     },
-    [commitAndEmit, persistLocal]
+    [commitAndEmit, persistLocal, showToast, syncStateToSupabase]
   );
 
   const discardDraft = useCallback(async () => {
@@ -538,22 +665,23 @@ export function LeaderboardProvider({ children }) {
         ...cur,
         spotlightTrigger: {
           id: `spot-${Date.now()}`,
-          gameNumber: gameNumber ?? cur.released.gameNumber,
+          gameNumber: normalizeGameNumber(gameNumber ?? cur.released.gameNumber, cur.games),
           durationSec: durationSec ?? cur.top3DurationSec,
           triggeredAt: new Date().toISOString(),
         },
       };
       persistLocal(next, 'spotlight');
       commitAndEmit('spotlight', next);
+      syncStateToSupabase(next);
       return next;
     },
-    [commitAndEmit, persistLocal]
+    [commitAndEmit, persistLocal, syncStateToSupabase]
   );
 
   const announceGame = useCallback(
-    async (gameNumber, durationSec = 3) => {
+    async (gameNumber, durationSec = 5) => {
       const cur = stateRef.current;
-      const targetGame = Math.min(TOTAL_GAMES, Math.max(1, Number(gameNumber ?? cur.draft.gameNumber)));
+      const targetGame = normalizeGameNumber(gameNumber ?? cur.draft.gameNumber, cur.games);
       const next = {
         ...cur,
         released: {
@@ -573,21 +701,30 @@ export function LeaderboardProvider({ children }) {
       };
       persistLocal(next, 'game_banner');
       commitAndEmit('game_banner', next);
+      syncStateToSupabase(next);
       return next;
     },
-    [commitAndEmit, persistLocal]
+    [commitAndEmit, persistLocal, syncStateToSupabase]
   );
 
   const resetDemo = useCallback(async () => {
-    const initial = createInitialState();
+    const initial = {
+      ...createInitialState(),
+      games: stateRef.current.games,
+    };
     persistLocal(initial, 'state');
     commitAndEmit('state', initial);
 
-    // ── Clear all teams from Supabase ──
-    deleteAllTeamsFromDB();
+    if (isSupabaseConfigured && supabase) {
+      const res = await deleteAllTeamsFromDB();
+      if (!res.ok) {
+        showToast(`Supabase reset failed: ${res.error}`, { type: 'error', durationMs: 6000 });
+      }
+      await syncStateToSupabase(initial);
+    }
 
     return initial;
-  }, [commitAndEmit, persistLocal]);
+  }, [commitAndEmit, persistLocal, showToast, syncStateToSupabase]);
 
   const value = useMemo(
     () => ({
@@ -611,6 +748,7 @@ export function LeaderboardProvider({ children }) {
       requestPasswordReset,
       updatePassword,
       updateDraft,
+      addGame,
       setDraftTeamScore,
       releaseScores,
       discardDraft,
@@ -637,6 +775,7 @@ export function LeaderboardProvider({ children }) {
       requestPasswordReset,
       updatePassword,
       updateDraft,
+      addGame,
       setDraftTeamScore,
       releaseScores,
       discardDraft,
