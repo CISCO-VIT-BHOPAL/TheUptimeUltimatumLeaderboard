@@ -41,6 +41,12 @@ CREATE TABLE IF NOT EXISTS public.admins (
 -- 4. Row-Level Security
 ALTER TABLE public.teams ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.leaderboard_state ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.admins ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Admins can read own row" ON public.admins;
+CREATE POLICY "Admins can read own row"
+  ON public.admins FOR SELECT TO authenticated
+  USING (id = auth.uid());
 
 DROP POLICY IF EXISTS "Teams are publicly readable" ON public.teams;
 CREATE POLICY "Teams are publicly readable"
@@ -82,6 +88,7 @@ GRANT SELECT ON public.teams TO anon, authenticated;
 GRANT INSERT, UPDATE, DELETE ON public.teams TO authenticated;
 GRANT SELECT ON public.leaderboard_state TO anon, authenticated;
 GRANT INSERT, UPDATE ON public.leaderboard_state TO authenticated;
+REVOKE ALL ON public.admins FROM anon;
 GRANT SELECT ON public.admins TO authenticated;
 
 -- 6. Enable Realtime for cross-device live updates

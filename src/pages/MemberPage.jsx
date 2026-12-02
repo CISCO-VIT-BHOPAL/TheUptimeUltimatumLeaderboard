@@ -15,11 +15,17 @@ import { computeRankedTeams, getTeamScore } from '../utils/ranking.jsx';
 import { runViewTransition } from '../utils/domHelpers.jsx';
 import { useReleaseRace } from '../utils/useReleaseRace.jsx';
 
+function sanitizeCsvCell(value) {
+  const str = String(value ?? '');
+  const safe = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
+
 function downloadLeaderboardCSV(teams, gameNumber) {
   const ranked = computeRankedTeams(teams);
   const rows = [['Rank', 'Team Name', 'Score']];
   for (const t of ranked) {
-    rows.push([t.rank, `"${t.name.replace(/"/g, '""')}"`, t.displayScore]);
+    rows.push([t.rank, sanitizeCsvCell(t.name), t.displayScore]);
   }
   const csv = rows.map((r) => r.join(',')).join('\n');
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
@@ -403,6 +409,13 @@ export function MemberPage() {
   const draftGame = getGameMeta(draftGameNumber, state.games);
   const releasedGame = getGameMeta(state.released.gameNumber, state.games);
 
+  let adminEmptyMessage = 'Add your first game above to start scoring.';
+  if (normalizedTeamSearch) {
+    adminEmptyMessage = `No teams found for "${teamSearch.trim()}". Try another name.`;
+  } else if (state.games.length) {
+    adminEmptyMessage = 'No teams yet. Click "+ Add Team" to add competing teams.';
+  }
+
   return (
     <>
       <a href="#main-content" className="skip-link visually-hidden">
@@ -414,28 +427,39 @@ export function MemberPage() {
       <div className="app-shell">
         <SiteHeader
           kicker={
-            <>
-              <strong>Admin Console</strong> &bull; Signed in as{' '}
-              <span>{authUser || 'Admin'}</span>
-            </>
+            isAuthenticated ? (
+              <>
+                <strong>Admin Console</strong> &bull; Signed in as{' '}
+                <span>{authUser || 'Admin'}</span>
+              </>
+            ) : (
+              <strong>Admin Authentication Required</strong>
+            )
           }
           actions={
-            <>
+            isAuthenticated ? (
+              <>
+                <Link to="/" className="btn-pill btn-sm">
+                  Public View
+                </Link>
+                <button
+                  type="button"
+                  className="btn-pill btn-danger-outline btn-sm"
+                  onClick={handleSignOut}
+                >
+                  Sign Out
+                </button>
+              </>
+            ) : (
               <Link to="/" className="btn-pill btn-sm">
-                Public View
+                Back to Public
               </Link>
-              <button
-                type="button"
-                className="btn-pill btn-danger-outline btn-sm"
-                onClick={handleSignOut}
-              >
-                Sign Out
-              </button>
-            </>
+            )
           }
         />
 
-        <main id="main-content" className="main-content is-member-mode" tabIndex={-1} hidden={!isAuthenticated}>
+        {isAuthenticated ? (
+          <main id="main-content" className="main-content is-member-mode" tabIndex={-1}>
           <div className="board-hero-bar">
             <div className="game-stepper-row">
               <div className="game-badge-card">
@@ -594,11 +618,7 @@ export function MemberPage() {
                 <LeaderboardChart
                   ref={chartRef}
                   rankedTeams={filteredDisplayedTeams}
-                  emptyMessage={normalizedTeamSearch
-                    ? `No teams found for “${teamSearch.trim()}”. Try another name.`
-                    : state.games.length
-                      ? 'No teams yet. Click "+ Add Team" to add competing teams.'
-                      : 'Add your first game above to start scoring.'}
+                  emptyMessage={adminEmptyMessage}
                   isRacing={isRacing}
                   axisMaxOverride={raceState?.axisMax || null}
                   renderControls={renderMemberRowControls}
@@ -663,22 +683,27 @@ export function MemberPage() {
             </div>
           </aside>
         </main>
+        ) : null}
       </div>
 
-      <TeamModal
-        open={teamModalState.open}
-        team={teamModalState.team}
-        existingTeams={state.draft.teams}
-        onClose={() => setTeamModalState({ open: false, team: null })}
-        onSave={handleSaveTeam}
-        onDelete={handleDeleteTeam}
-      />
+      {isAuthenticated && (
+        <>
+          <TeamModal
+            open={teamModalState.open}
+            team={teamModalState.team}
+            existingTeams={state.draft.teams}
+            onClose={() => setTeamModalState({ open: false, team: null })}
+            onSave={handleSaveTeam}
+            onDelete={handleDeleteTeam}
+          />
 
-      <ConfirmResetModal
-        open={resetModalOpen}
-        onClose={() => setResetModalOpen(false)}
-        onConfirm={handleConfirmReset}
-      />
+          <ConfirmResetModal
+            open={resetModalOpen}
+            onClose={() => setResetModalOpen(false)}
+            onConfirm={handleConfirmReset}
+          />
+        </>
+      )}
 
       <LoginModal
         open={(authReady && authChecked && !isAuthenticated) || passwordRecovery}
