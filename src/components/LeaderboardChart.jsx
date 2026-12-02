@@ -12,6 +12,7 @@ export const LeaderboardChart = forwardRef(function LeaderboardChart(
     axisPaddingFactor = 1,
     renderControls = null,
     getMemberDelta = null,
+    showHeaderIcons = false,
     ariaLabel = 'Team leaderboard',
   },
   ref
@@ -91,12 +92,25 @@ export const LeaderboardChart = forwardRef(function LeaderboardChart(
   const positions = [0, 25, 50, 75, 100];
 
   return (
-    <div>
+    <div className={showHeaderIcons ? 'leaderboard-chart leaderboard-chart-public' : 'leaderboard-chart'}>
       <div className="axis-header" aria-hidden="true">
         <div className="axis-rank-label">
+          {showHeaderIcons && (
+            <svg className="leaderboard-heading-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6 3h12v3h3v4h-2v3h-3l-2 3h-4l-2-3H5V10H3V6h3z" fill="currentColor" />
+              <path d="M9 18h6v2h3v2H6v-2h3z" fill="currentColor" />
+            </svg>
+          )}
           <span>Rank &amp; Team</span>
         </div>
-        <span className="axis-score-label">Score</span>
+        <span className="axis-score-label">
+          {showHeaderIcons && (
+            <svg className="leaderboard-heading-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 13h4v8H3zm7-5h4v13h-4zm7-5h4v18h-4z" fill="currentColor" />
+            </svg>
+          )}
+          <span>Score</span>
+        </span>
       </div>
 
       <div className="chart-canvas">

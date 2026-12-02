@@ -82,12 +82,10 @@ body {
   color: var(--text-primary);
   background-color: var(--bg-deep);
   background-image:
-    radial-gradient(ellipse 80% 55% at 80% 10%, rgba(255, 61, 240, 0.22), transparent 62%),
-    radial-gradient(ellipse 70% 55% at 15% 85%, rgba(0, 229, 255, 0.16), transparent 62%),
-    linear-gradient(rgba(130, 62, 180, 0.075) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(130, 62, 180, 0.075) 1px, transparent 1px),
-    linear-gradient(180deg, #25084d 0%, #160533 52%, #0c021d 100%);
-  background-size: auto, auto, 32px 32px, 32px 32px, auto;
+    linear-gradient(180deg, rgba(10, 2, 26, 0.26), rgba(10, 2, 26, 0.48)),
+    url('/retro-purple-arcade-lobby.png');
+  background-size: cover;
+  background-position: center center;
   background-attachment: fixed;
   line-height: 1.45;
   -webkit-font-smoothing: antialiased;
@@ -220,40 +218,13 @@ button {
 
 /* ── Header / Banner Frame ─────────────────────────────────────────────── */
 
-.org-strip {
-  width: 100%;
-  padding: 0.45rem 0 0.2rem;
-}
-
-.org-logo-row {
-  width: min(100%, 1760px);
-  margin-inline: auto;
-  padding-inline: clamp(1.25rem, 5vw, 5rem);
-  display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 0.75fr) minmax(0, 1fr) minmax(0, 1fr);
-  align-items: center;
-  gap: clamp(1rem, 4.5vw, 4.5rem);
-}
-
-.org-logo {
-  display: block;
-  width: 100%;
-  height: clamp(46px, 4.2vw, 62px);
-  object-fit: contain;
-}
-
-.org-logo-office { max-width: 310px; object-position: left center; }
-.org-logo-cisco { max-width: 180px; justify-self: center; }
-.org-logo-samvit { max-width: 230px; justify-self: center; }
-.org-logo-vit { max-width: 220px; justify-self: end; }
-
 .top-bar {
   width: 100%;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(300px, 440px) minmax(0, 1fr);
   align-items: center;
   gap: clamp(1rem, 3vw, 2.5rem);
-  padding: 0.45rem clamp(1.25rem, 4vw, 4rem) 0.7rem;
+  padding: 0.85rem clamp(1rem, 3vw, 2.5rem) 1rem;
 }
 
 .event-title-wrap {
@@ -269,7 +240,7 @@ button {
 
 .event-title-art-heading {
   margin: 0;
-  width: clamp(300px, 28vw, 440px);
+  width: clamp(240px, 23vw, 360px);
   max-width: 100%;
 }
 
@@ -306,8 +277,8 @@ button {
 }
 
 .header-actions .btn-pill {
-  min-height: 48px;
-  padding: 0.62rem 1.12rem;
+  min-height: 40px;
+  padding: 0.48rem 0.9rem;
   background: linear-gradient(135deg, #1b083d, #35106d);
   border-color: var(--accent-cyan);
   box-shadow: 4px 4px 0 var(--accent-magenta), 6px 6px 0 #080114;
@@ -438,10 +409,10 @@ button {
   flex: 1;
   width: min(1240px, 100%);
   margin-inline: auto;
-  padding: clamp(0.85rem, 2vw, 1.45rem) clamp(0.9rem, 2.5vw, 2rem) 2.5rem;
+  padding: clamp(0.5rem, 1.2vw, 0.9rem) clamp(0.9rem, 2.5vw, 2rem) 1rem;
   display: flex;
   flex-direction: column;
-  gap: 1.05rem;
+  gap: 0.7rem;
 }
 
 .board-hero-bar {
@@ -454,12 +425,12 @@ button {
 
 .arcade-wheel-art {
   position: absolute;
-  top: calc(-1 * clamp(5.5rem, 7vw, 7.5rem));
+  top: calc(-1 * clamp(3.6rem, 4vw, 4.3rem));
   left: 50%;
   right: auto;
   z-index: 2;
   display: block;
-  width: clamp(94px, 7.5vw, 124px);
+  width: clamp(56px, 4vw, 72px);
   height: auto;
   transform: translateX(-50%);
   opacity: 0.96;
@@ -470,8 +441,8 @@ button {
 .game-badge-card {
   display: inline-flex;
   align-items: center;
-  gap: 0.85rem;
-  padding: 0.55rem 1.05rem;
+  gap: 0.65rem;
+  padding: 0.4rem 0.78rem;
   background: var(--cream-bg);
   color: var(--cream-ink);
   border: 3px solid var(--accent-amber);
@@ -482,8 +453,8 @@ button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 38px;
-  height: 38px;
+  width: 34px;
+  height: 34px;
   background: #17082e;
   border: 2px solid var(--accent-amber);
   flex-shrink: 0;
@@ -522,7 +493,7 @@ button {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.48rem 0.9rem;
+  padding: 0.38rem 0.7rem;
   background: #140530;
   border: 2px solid var(--accent-cyan);
   box-shadow: 4px 4px 0 #080114;
@@ -571,6 +542,7 @@ button {
 
 .main-content:not(.is-member-mode) .board-panel {
   overflow: visible;
+  padding: 0.7rem 0.9rem 0.65rem;
   background-color: #100326;
   background-image:
     linear-gradient(rgba(130, 62, 180, 0.12) 1px, transparent 1px),
@@ -582,13 +554,93 @@ button {
 }
 
 .main-content:not(.is-member-mode) .board-stage {
-  min-height: clamp(160px, 20vh, 220px);
+  min-height: 0;
   z-index: 1;
 }
 
 .main-content:not(.is-member-mode) .capsule-bar {
-  min-height: 56px;
+  min-height: 42px;
   border-radius: 4px;
+}
+
+.main-content:not(.is-member-mode) .axis-header {
+  padding-bottom: 0.42rem;
+  margin-bottom: 0.5rem;
+  font-size: 0.66rem;
+}
+
+.main-content:not(.is-member-mode) .leaderboard-list {
+  gap: 0.4rem;
+}
+
+.leaderboard-search-row {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.7rem;
+  min-height: 38px;
+  margin-bottom: 0.45rem;
+}
+
+.leaderboard-search {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  width: min(320px, 100%);
+  min-width: 0;
+  min-height: 38px;
+  padding: 0 0.7rem;
+  border: 2px solid rgba(0, 229, 255, 0.68);
+  border-radius: var(--radius-sm);
+  background: rgba(13, 3, 31, 0.96);
+  box-shadow: 3px 3px 0 #080114;
+  color: var(--accent-cyan);
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.leaderboard-search:focus-within {
+  border-color: var(--accent-gold);
+  box-shadow: 0 0 0 2px rgba(255, 212, 38, 0.18), 3px 3px 0 #080114;
+}
+
+.leaderboard-search svg {
+  width: 17px;
+  height: 17px;
+  flex: 0 0 auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.leaderboard-search input {
+  width: 100%;
+  min-width: 0;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font: 600 0.84rem var(--font-sans);
+}
+
+.leaderboard-search input::placeholder {
+  color: #ad9bc9;
+  opacity: 1;
+}
+
+.leaderboard-search-count {
+  min-width: 58px;
+  color: var(--text-muted);
+  font-family: var(--font-display);
+  font-size: 0.62rem;
+  letter-spacing: 0.035em;
+  text-align: right;
+  text-transform: uppercase;
+  white-space: nowrap;
 }
 
 .leaderboard-pagination {
@@ -663,8 +715,8 @@ button {
 }
 
 .pixel-mascot-pair {
-  position: absolute;
-  inset: auto 0 0;
+  position: fixed;
+  inset: auto 0 calc(env(safe-area-inset-bottom) + clamp(1rem, 3vh, 1.5rem));
   z-index: 0;
   display: flex;
   align-items: flex-end;
@@ -1563,10 +1615,10 @@ button {
   position: relative;
   z-index: 1;
   width: 100%;
-  padding: 0.75rem 1.5rem 1.25rem;
+  padding: 0.45rem 1rem 0.7rem;
   text-align: center;
   font-family: var(--font-display);
-  font-size: 0.68rem;
+  font-size: 0.62rem;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--text-muted);
@@ -1857,7 +1909,7 @@ dialog::backdrop {
     align-items: flex-start;
     text-align: left;
   }
-  .event-title-art-heading { width: clamp(300px, 40vw, 410px); }
+  .event-title-art-heading { width: clamp(240px, 34vw, 340px); }
   .header-actions { grid-column: 2; }
 
   .is-member-mode .axis-header,
@@ -1876,10 +1928,6 @@ dialog::backdrop {
     justify-content: flex-start;
     padding-left: 0.5rem;
   }
-}
-
-@media (max-width: 760px) {
-  .org-strip { display: none; }
 }
 
 @media (max-width: 680px) {
@@ -1901,13 +1949,27 @@ dialog::backdrop {
     text-align: center;
   }
 
-  .event-title-art-heading { width: min(82vw, 370px); }
+  .event-title-art-heading { width: min(72vw, 320px); }
 
   .header-actions { grid-column: 1; }
 
   .board-hero-bar {
     justify-content: center;
     gap: 0.7rem;
+  }
+
+  .leaderboard-search-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.35rem;
+  }
+
+  .leaderboard-search {
+    width: 100%;
+  }
+
+  .leaderboard-search-count {
+    align-self: flex-end;
   }
 
   .leaderboard-pagination {
@@ -1932,6 +1994,7 @@ dialog::backdrop {
 
   .pixel-mascot-pair {
     padding: 0 0.2rem;
+    bottom: calc(env(safe-area-inset-bottom) + 1.25rem);
   }
 
   .pixel-mascot {
@@ -1999,6 +2062,71 @@ dialog::backdrop {
     order: initial;
     min-height: auto;
   }
+}
+
+@media (min-width: 681px) and (max-height: 760px) {
+  .top-bar { padding: 0.62rem 1rem 0.68rem; }
+  .event-title-art-heading { width: clamp(190px, 18vw, 250px); }
+  .event-title-art { filter: drop-shadow(0 4px 0 rgba(8, 1, 20, 0.45)); }
+  .header-actions .btn-pill { min-height: 34px; padding: 0.32rem 0.65rem; font-size: 0.68rem; }
+
+  .main-content { padding: 0.2rem 1rem 0.25rem; gap: 0.4rem; }
+  .game-badge-card { gap: 0.45rem; padding: 0.25rem 0.55rem; border-width: 2px; }
+  .game-badge-icon { width: 27px; height: 27px; }
+  .game-badge-round { font-size: 0.56rem; }
+  .board-heading-display { font-size: 0.88rem; }
+  .motto-strip { gap: 0.3rem; padding: 0.25rem 0.48rem; font-size: 0.56rem; }
+  .motto-strip svg { width: 11px; height: 11px; }
+
+  .arcade-wheel-art { width: 54px; top: -4rem; }
+  .main-content:not(.is-member-mode) .board-panel { padding: 0.42rem 0.65rem 0.38rem; border-width: 2px; }
+  .leaderboard-search-row { min-height: 32px; margin-bottom: 0.28rem; gap: 0.45rem; }
+  .leaderboard-search { width: min(270px, 100%); min-height: 32px; padding-inline: 0.5rem; }
+  .leaderboard-search input { min-height: 26px; font-size: 0.74rem; }
+  .leaderboard-search svg { width: 15px; height: 15px; }
+  .leaderboard-search-count { font-size: 0.55rem; }
+  .main-content:not(.is-member-mode) .axis-header { padding-bottom: 0.2rem; margin-bottom: 0.28rem; font-size: 0.56rem; }
+  .main-content:not(.is-member-mode) .leaderboard-list { gap: 0.18rem; }
+  .main-content:not(.is-member-mode) .capsule-bar { min-height: 30px; padding: 0.15rem 0.55rem 0.15rem 0.4rem; }
+  .main-content:not(.is-member-mode) .bar-identity { gap: 0.42rem; }
+  .main-content:not(.is-member-mode) .rank-badge { width: 25px; height: 25px; font-size: 0.62rem; }
+  .main-content:not(.is-member-mode) .rank-badge svg { width: 15px; height: 15px; }
+  .main-content:not(.is-member-mode) .team-name-text { font-size: 0.68rem; }
+  .main-content:not(.is-member-mode) .bar-score { font-size: 0.78rem; }
+  .leaderboard-pagination { margin-top: 0.35rem; padding: 0.3rem 0.1rem 0; font-size: 0.68rem; }
+  .leaderboard-pagination-controls { gap: 0.45rem; }
+  .leaderboard-page-btn { min-height: 29px; padding: 0.25rem 0.6rem; font-size: 0.58rem; }
+  .leaderboard-page-count { min-width: 72px; font-size: 0.56rem; }
+  .arcade-footer { padding: 0.16rem 0.75rem 0.24rem; font-size: 0.5rem; }
+}
+
+@media (max-width: 680px) and (max-height: 760px) {
+  .top-bar { gap: 0.2rem; padding-top: 0.52rem; padding-bottom: 0.58rem; }
+  .event-title-art-heading { width: min(56vw, 220px); }
+  .header-actions .btn-pill { min-height: 32px; padding: 0.28rem 0.62rem; font-size: 0.64rem; }
+  .main-content { padding: 0.15rem 0.55rem 0.2rem; gap: 0.28rem; }
+  .game-badge-card { padding: 0.24rem 0.5rem; gap: 0.42rem; border-width: 2px; }
+  .game-badge-icon { width: 26px; height: 26px; }
+  .game-badge-round { font-size: 0.53rem; }
+  .board-heading-display { font-size: 0.82rem; }
+  .motto-strip { padding: 0.22rem 0.44rem; font-size: 0.53rem; }
+  .main-content:not(.is-member-mode) .board-panel { padding: 0.32rem 0.42rem; border-width: 2px; }
+  .leaderboard-search-row { min-height: 29px; margin-bottom: 0.2rem; gap: 0.25rem; }
+  .leaderboard-search { min-height: 29px; padding-inline: 0.42rem; }
+  .leaderboard-search input { min-height: 24px; font-size: 0.72rem; }
+  .leaderboard-search-count { font-size: 0.52rem; }
+  .main-content:not(.is-member-mode) .leaderboard-list { gap: 0.16rem; }
+  .main-content:not(.is-member-mode) .capsule-bar { min-height: 29px; padding: 0.14rem 0.42rem 0.14rem 0.34rem; }
+  .main-content:not(.is-member-mode) .rank-badge { width: 24px; height: 24px; }
+  .main-content:not(.is-member-mode) .rank-badge svg { width: 14px; height: 14px; }
+  .main-content:not(.is-member-mode) .team-name-text { font-size: 0.66rem; }
+  .main-content:not(.is-member-mode) .bar-score { font-size: 0.74rem; }
+  .leaderboard-pagination { margin-top: 0.22rem; padding-top: 0.22rem; gap: 0.45rem; }
+  .leaderboard-page-btn { min-height: 27px; padding: 0.2rem 0.45rem; font-size: 0.56rem; }
+  .leaderboard-page-count { min-width: 66px; font-size: 0.53rem; }
+  .arcade-footer { padding: 0.12rem 0.45rem 0.18rem; font-size: 0.48rem; }
+  .pixel-mascot-pair { bottom: calc(env(safe-area-inset-bottom) + 1.25rem); }
+  .pixel-mascot { height: clamp(66px, 14vh, 96px); max-width: clamp(48px, 14vw, 78px); }
 }
 `;
 

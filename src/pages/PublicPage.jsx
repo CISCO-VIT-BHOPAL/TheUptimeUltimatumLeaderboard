@@ -35,6 +35,7 @@ export function PublicPage() {
 
   const [loginOpen, setLoginOpen] = useState(false);
   const [leaderboardPage, setLeaderboardPage] = useState(0);
+  const [teamSearch, setTeamSearch] = useState('');
   const [spotlightState, setSpotlightState] = useState({ open: false, gameNumber: 1, durationSec: 4 });
   const [gameBannerState, setGameBannerState] = useState({ open: false, gameNumber: 1, durationSec: 5 });
 
@@ -70,16 +71,21 @@ export function PublicPage() {
 
   const displayedTeams = raceState ? raceState.teams : steadyRankedTeams;
   const top3Teams = useMemo(() => steadyRankedTeams.slice(0, 3), [steadyRankedTeams]);
-  const pageCount = Math.max(1, Math.ceil(displayedTeams.length / TEAMS_PER_PAGE));
+  const normalizedTeamSearch = teamSearch.trim().toLocaleLowerCase();
+  const filteredTeams = useMemo(() => {
+    if (!normalizedTeamSearch) return displayedTeams;
+    return displayedTeams.filter((team) => team.name.toLocaleLowerCase().includes(normalizedTeamSearch));
+  }, [displayedTeams, normalizedTeamSearch]);
+  const pageCount = Math.max(1, Math.ceil(filteredTeams.length / TEAMS_PER_PAGE));
   const activePage = Math.min(leaderboardPage, pageCount - 1);
   const pageTeams = useMemo(
-    () => displayedTeams.slice(activePage * TEAMS_PER_PAGE, (activePage + 1) * TEAMS_PER_PAGE),
-    [displayedTeams, activePage]
+    () => filteredTeams.slice(activePage * TEAMS_PER_PAGE, (activePage + 1) * TEAMS_PER_PAGE),
+    [filteredTeams, activePage]
   );
 
   useEffect(() => {
     setLeaderboardPage(0);
-  }, [releasedGameNum]);
+  }, [releasedGameNum, normalizedTeamSearch]);
 
   useEffect(() => {
     setLeaderboardPage((page) => Math.min(page, pageCount - 1));
@@ -290,17 +296,42 @@ export function PublicPage() {
 
           <section className="board-panel" aria-labelledby="board-heading">
             <img className="arcade-wheel-art" src="/arcade-wheel.png" alt="" aria-hidden="true" />
+            <div className="leaderboard-search-row">
+              <label className="leaderboard-search">
+                <span className="visually-hidden">Search teams</span>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="10.8" cy="10.8" r="6.5" />
+                  <path d="m15.6 15.6 5 5" />
+                </svg>
+                <input
+                  type="search"
+                  value={teamSearch}
+                  onChange={(event) => setTeamSearch(event.target.value)}
+                  placeholder="Search your team"
+                  autoComplete="off"
+                  spellCheck="false"
+                />
+              </label>
+              <span className="leaderboard-search-count" aria-live="polite">
+                {normalizedTeamSearch
+                  ? `${filteredTeams.length} match${filteredTeams.length === 1 ? '' : 'es'}`
+                  : `${displayedTeams.length} team${displayedTeams.length === 1 ? '' : 's'}`}
+              </span>
+            </div>
             <div className="board-stage">
               <div id="leaderboard-view" hidden={overlayActive}>
                 <LeaderboardChart
                   ref={chartRef}
                   rankedTeams={pageTeams}
-                  emptyMessage={state.games.length
-                    ? 'No teams added yet. Teams will appear here once added from Admin Login.'
-                    : 'The admin can add the first game from the Admin Console.'}
+                  emptyMessage={normalizedTeamSearch
+                    ? `No teams found for “${teamSearch.trim()}”. Try another name.`
+                    : state.games.length
+                      ? 'No teams added yet. Teams will appear here once added from Admin Login.'
+                      : 'The admin can add the first game from the Admin Console.'}
                   isRacing={isRacing}
                   axisMaxOverride={raceState?.axisMax || null}
-                  axisPaddingFactor={1.4}
+                  axisPaddingFactor={1}
+                  showHeaderIcons
                   ariaLabel="Team leaderboard"
                 />
               </div>
@@ -323,11 +354,11 @@ export function PublicPage() {
               />
             </div>
 
-            {!overlayActive && displayedTeams.length > TEAMS_PER_PAGE && (
+            {!overlayActive && filteredTeams.length > TEAMS_PER_PAGE && (
               <nav className="leaderboard-pagination" aria-label="Leaderboard pages">
                 <span className="leaderboard-pagination-range">
-                  Showing <strong>{activePage * TEAMS_PER_PAGE + 1}&ndash;{Math.min((activePage + 1) * TEAMS_PER_PAGE, displayedTeams.length)}</strong>
-                  {' '}of <strong>{displayedTeams.length}</strong> teams
+                  Showing <strong>{activePage * TEAMS_PER_PAGE + 1}&ndash;{Math.min((activePage + 1) * TEAMS_PER_PAGE, filteredTeams.length)}</strong>
+                  {' '}of <strong>{filteredTeams.length}</strong> teams
                 </span>
                 <div className="leaderboard-pagination-controls">
                   <button
