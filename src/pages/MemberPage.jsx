@@ -60,6 +60,7 @@ export function MemberPage() {
   const [resetModalOpen, setResetModalOpen] = useState(false);
   const [authChecked, setAuthChecked] = useState(false);
   const [releasing, setReleasing] = useState(false);
+  const [teamSearch, setTeamSearch] = useState('');
   const [gameNameDraft, setGameNameDraft] = useState('');
   const [gameBannerState, setGameBannerState] = useState({ open: false, gameNumber: 1, durationSec: 5 });
   const [spotlightState, setSpotlightState] = useState({ open: false, gameNumber: 1, durationSec: 4 });
@@ -126,6 +127,14 @@ export function MemberPage() {
   }, [releasedRanked, draftMap, state.draft.teams]);
 
   const displayedTeams = raceState ? raceState.teams : adminOrderedTeams;
+
+  const normalizedTeamSearch = teamSearch.trim().toLowerCase();
+  const filteredDisplayedTeams = useMemo(() => {
+    if (!normalizedTeamSearch) return displayedTeams;
+    return displayedTeams.filter((team) =>
+      String(team.name || '').toLowerCase().includes(normalizedTeamSearch)
+    );
+  }, [displayedTeams, normalizedTeamSearch]);
 
   const dirtyInfo = useMemo(() => {
     let changedTeams = 0;
@@ -557,14 +566,39 @@ export function MemberPage() {
           </div>
 
           <section className="board-panel" aria-labelledby="board-heading">
+            <div className="leaderboard-search-row">
+              <label className="leaderboard-search">
+                <span className="visually-hidden">Search teams</span>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="10.8" cy="10.8" r="6.5" />
+                  <path d="m15.6 15.6 5 5" />
+                </svg>
+                <input
+                  type="search"
+                  value={teamSearch}
+                  onChange={(event) => setTeamSearch(event.target.value)}
+                  placeholder="Search team to update score..."
+                  autoComplete="off"
+                  spellCheck="false"
+                  data-testid="admin-team-search-input"
+                />
+              </label>
+              <span className="leaderboard-search-count" aria-live="polite" data-testid="admin-team-count">
+                {normalizedTeamSearch
+                  ? `${filteredDisplayedTeams.length} match${filteredDisplayedTeams.length === 1 ? '' : 'es'}`
+                  : `${displayedTeams.length} team${displayedTeams.length === 1 ? '' : 's'}`}
+              </span>
+            </div>
             <div className="board-stage">
               <div hidden={spotlightState.open || gameBannerState.open}>
                 <LeaderboardChart
                   ref={chartRef}
-                  rankedTeams={displayedTeams}
-                  emptyMessage={state.games.length
-                    ? 'No teams yet. Click "+ Add Team" to add competing teams.'
-                    : 'Add your first game above to start scoring.'}
+                  rankedTeams={filteredDisplayedTeams}
+                  emptyMessage={normalizedTeamSearch
+                    ? `No teams found for “${teamSearch.trim()}”. Try another name.`
+                    : state.games.length
+                      ? 'No teams yet. Click "+ Add Team" to add competing teams.'
+                      : 'Add your first game above to start scoring.'}
                   isRacing={isRacing}
                   axisMaxOverride={raceState?.axisMax || null}
                   renderControls={renderMemberRowControls}

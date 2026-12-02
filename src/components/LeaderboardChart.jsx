@@ -96,10 +96,7 @@ export const LeaderboardChart = forwardRef(function LeaderboardChart(
       <div className="axis-header" aria-hidden="true">
         <div className="axis-rank-label">
           {showHeaderIcons && (
-            <svg className="leaderboard-heading-icon" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M6 3h12v3h3v4h-2v3h-3l-2 3h-4l-2-3H5V10H3V6h3z" fill="currentColor" />
-              <path d="M9 18h6v2h3v2H6v-2h3z" fill="currentColor" />
-            </svg>
+            <img className="leaderboard-heading-icon" src="/arcade-ui/trophy-pixel.png" alt="" />
           )}
           <span>Rank &amp; Team</span>
         </div>
@@ -140,7 +137,7 @@ export const LeaderboardChart = forwardRef(function LeaderboardChart(
               const hasMedal = team.displayScore > 0 && typeof team.rank === 'number' && team.rank <= 3;
               const climbed = Boolean(isRacing && team.climbed);
               const dropped = Boolean(isRacing && team.dropped);
-              const scoreGrowing = Boolean(isRacing && team.scoreDelta > 0 && !team.finished);
+              const scoreGrowing = Boolean(isRacing && team.scoreDelta !== 0);
               const delta = getMemberDelta ? getMemberDelta(team) : null;
 
               return (
@@ -155,10 +152,21 @@ export const LeaderboardChart = forwardRef(function LeaderboardChart(
                   style={{ '--row-index': String(index) }}
                 >
                   <div className="bar-track">
+                    {showHeaderIcons && (
+                      <span
+                        className={`rank-badge leaderboard-track-rank${numericRank === 1 ? ' medal-1' : hasMedal ? ` medal-${numericRank}` : ''}`}
+                        aria-label={`Rank ${team.rank}`}
+                      >
+                        {showHeaderIcons ? (
+                          numericRank === 1 ? (
+                            <img className="rank-crown-sprite" src="/arcade-ui/rank-crown.png" alt="" />
+                          ) : team.rank
+                        ) : hasMedal ? <MedalIcon place={numericRank} /> : team.rank}
+                      </span>
+                    )}
                     <div
-                      className={`capsule-bar${climbed ? ' is-rank-climbed' : ''}${
-                        dropped ? ' is-rank-dropped' : ''
-                      }${scoreGrowing ? ' is-score-updated' : ''}`}
+                      className={`capsule-bar${climbed ? ' is-rank-climbed' : ''}${dropped ? ' is-rank-dropped' : ''
+                        }${scoreGrowing ? ' is-score-updated' : ''}`}
                       data-rank={String(team.rank)}
                       data-medal={hasMedal ? String(numericRank) : undefined}
                       style={{ '--score-ratio': String(ratio) }}
@@ -166,12 +174,14 @@ export const LeaderboardChart = forwardRef(function LeaderboardChart(
                       <span className="bar-tip-flare" aria-hidden="true" />
 
                       <div className="bar-identity">
-                        <span
-                          className={`rank-badge${hasMedal ? ` medal-${numericRank}` : ''}`}
-                          aria-label={`Rank ${team.rank}`}
-                        >
-                          {hasMedal ? <MedalIcon place={numericRank} /> : team.rank}
-                        </span>
+                        {!showHeaderIcons && (
+                          <span
+                            className={`rank-badge${hasMedal ? ` medal-${numericRank}` : ''}`}
+                            aria-label={`Rank ${team.rank}`}
+                          >
+                            {hasMedal ? <MedalIcon place={numericRank} /> : team.rank}
+                          </span>
+                        )}
                         {climbed ? (
                           <span className="rank-move-tag is-up" aria-label="Rank up">
                             ▲

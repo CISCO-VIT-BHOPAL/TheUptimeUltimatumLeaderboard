@@ -19,6 +19,28 @@ const SEEN_SPOTLIGHT_KEY = 'uptime_seen_spotlight_id';
 const SEEN_GAME_BANNER_KEY = 'uptime_seen_game_banner_id';
 const TEAMS_PER_PAGE = 10;
 
+function PixelCrownArt() {
+  return (
+    <svg className="game-badge-crown" viewBox="0 0 18 14" shapeRendering="crispEdges" aria-hidden="true">
+      <rect x="1" y="2" width="2" height="2" fill="#fff3a8" />
+      <rect x="8" y="0" width="2" height="2" fill="#fff3a8" />
+      <rect x="15" y="2" width="2" height="2" fill="#fff3a8" />
+      <rect x="1" y="4" width="2" height="7" fill="#ffd426" />
+      <rect x="15" y="4" width="2" height="7" fill="#e89a00" />
+      <rect x="3" y="6" width="2" height="5" fill="#ffd426" />
+      <rect x="13" y="6" width="2" height="5" fill="#e89a00" />
+      <rect x="5" y="5" width="2" height="6" fill="#ffd426" />
+      <rect x="11" y="5" width="2" height="6" fill="#f5b400" />
+      <rect x="7" y="2" width="4" height="9" fill="#ffd426" />
+      <rect x="8" y="2" width="1" height="6" fill="#fff3a8" />
+      <rect x="1" y="11" width="16" height="3" fill="#e89a00" />
+      <rect x="4" y="12" width="2" height="1" fill="#ff3df0" />
+      <rect x="8" y="12" width="2" height="1" fill="#00e5ff" />
+      <rect x="12" y="12" width="2" height="1" fill="#ff3df0" />
+    </svg>
+  );
+}
+
 export function PublicPage() {
   const navigate = useNavigate();
   const {
@@ -43,7 +65,7 @@ export function PublicPage() {
   const lastSeqHandledRef = useRef(0);
   const bootCheckedRef = useRef(false);
 
-  const handleRaceComplete = useCallback(() => {}, []);
+  const handleRaceComplete = useCallback(() => { }, []);
 
   const { raceState, isRacing, startRace, stopRace } = useReleaseRace({
     onBeforeFrame: () => chartRef.current?.capturePositions(),
@@ -260,42 +282,64 @@ export function PublicPage() {
       <div className="app-shell">
         <SiteHeader
           actions={
-            <button type="button" className="btn-pill" onClick={handleLoginClick}>
+            <button type="button" className="btn-pill" onClick={handleLoginClick} data-testid="public-admin-login-button">
               <PixelLockIcon size={15} />
               <span>{isAuthenticated ? 'Admin Console ↗' : 'Admin Login'}</span>
             </button>
           }
         />
 
-        <main id="main-content" className="main-content" tabIndex={-1}>
+        <main id="main-content" className="main-content public-board" tabIndex={-1}>
           <div className="board-hero-bar">
-            <div className="game-badge-card">
-              <span className="game-badge-icon" aria-hidden="true">
-                  {currentGame
-                    ? <GameIcon gameNumber={currentGame.number} size={26} />
-                    : <TerminalPixelIcon size={26} />}
-              </span>
-              <div className="game-badge-text">
-                <span className="game-badge-round">
-                  {currentGame
-                    ? `Round ${currentGame.code} / ${formatGameCode(state.games.length)}`
-                    : 'Game list not set'}
-                </span>
-                <h2 id="board-heading" className="board-heading-display">
-                  {currentGame?.name || 'Awaiting first game'}
-                </h2>
+            <div className="game-badge-wrap" data-testid="public-round-badge">
+              <PixelCrownArt />
+              <div className="badge-frame">
+                <div className="badge-ring">
+                  <div className="game-badge-card">
+                    <span className="game-badge-icon" aria-hidden="true">
+                      {currentGame
+                        ? <GameIcon gameNumber={currentGame.number} size={30} />
+                        : <TerminalPixelIcon size={30} />}
+                    </span>
+                    <div className="game-badge-text">
+                      <span className="game-badge-round" data-testid="public-round-label">
+                        {currentGame
+                          ? `Round ${currentGame.code} / ${formatGameCode(state.games.length)}`
+                          : 'Game list not set'}
+                      </span>
+                      <h2 id="board-heading" className="board-heading-display" data-testid="public-game-name">
+                        {currentGame?.name || 'Awaiting first game'}
+                      </h2>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
 
-            <div className="motto-strip" aria-label="Event motto">
-              <PixelSparkleIcon size={14} />
+            <div className="motto-strip" aria-label="Event motto" data-testid="public-motto-strip">
+              <PixelSparkleIcon size={18} />
               <span>OUTSMART. OUTPLAY. OUTLAST.</span>
-              <PixelSparkleIcon size={14} />
+              <PixelSparkleIcon size={18} />
             </div>
           </div>
 
-          <section className="board-panel" aria-labelledby="board-heading">
-            <img className="arcade-wheel-art" src="/arcade-wheel.png" alt="" aria-hidden="true" />
+          <section className="board-panel" aria-labelledby="board-heading" data-testid="public-leaderboard-panel">
+            <div className="board-frame" aria-hidden="true">
+              <span className="board-frame-edge" />
+              <span className="board-frame-fill" />
+              <span className="board-frame-stripes is-tl" />
+              <span className="board-frame-stripes is-br" />
+              <span className="board-frame-tick is-tl" />
+              <span className="board-frame-tick is-br" />
+            </div>
+            <div className="arcade-wheel-stage" aria-hidden="true">
+              <span className="wheel-glow" />
+              <img className="arcade-wheel-art" src="/arcade-wheel.png" alt="" />
+              <span className="wheel-sparkle s1" />
+              <span className="wheel-sparkle s2" />
+              <span className="wheel-sparkle s3" />
+              <span className="wheel-sparkle s4" />
+            </div>
             <div className="leaderboard-search-row">
               <label className="leaderboard-search">
                 <span className="visually-hidden">Search teams</span>
@@ -307,12 +351,13 @@ export function PublicPage() {
                   type="search"
                   value={teamSearch}
                   onChange={(event) => setTeamSearch(event.target.value)}
-                  placeholder="Search your team"
+                  placeholder="Search your team..."
                   autoComplete="off"
                   spellCheck="false"
+                  data-testid="public-team-search-input"
                 />
               </label>
-              <span className="leaderboard-search-count" aria-live="polite">
+              <span className="leaderboard-search-count" aria-live="polite" data-testid="public-team-count">
                 {normalizedTeamSearch
                   ? `${filteredTeams.length} match${filteredTeams.length === 1 ? '' : 'es'}`
                   : `${displayedTeams.length} team${displayedTeams.length === 1 ? '' : 's'}`}
