@@ -9,6 +9,7 @@ import { LeaderboardChart } from '../components/LeaderboardChart.jsx';
 import { GameSpotlight } from '../components/GameSpotlight.jsx';
 import { Top3Spotlight } from '../components/Top3Spotlight.jsx';
 import { TeamModal } from '../components/TeamModal.jsx';
+import { ImportTeamsModal } from '../components/ImportTeamsModal.jsx';
 import { ConfirmResetModal } from '../components/ConfirmResetModal.jsx';
 import { LoginModal } from '../components/LoginModal.jsx';
 import { computeRankedTeams, getTeamScore } from '../utils/ranking.jsx';
@@ -63,6 +64,7 @@ export function MemberPage() {
   } = useLeaderboard();
 
   const [teamModalState, setTeamModalState] = useState({ open: false, team: null });
+  const [importModalOpen, setImportModalOpen] = useState(false);
   const [resetModalOpen, setResetModalOpen] = useState(false);
   const [authChecked, setAuthChecked] = useState(false);
   const [releasing, setReleasing] = useState(false);
@@ -216,6 +218,38 @@ export function MemberPage() {
       teams: prev.draft.teams.filter((t) => t.id !== team.id),
     }));
     showToast(`Removed "${team.name}" from draft. Release Score to update public screen.`);
+  };
+
+  const handleImportTeams = async (teamNames, startingScore = 0) => {
+    stopRace();
+    setImportModalOpen(false);
+    const stamp = Date.now().toString(36).slice(-4);
+    await updateDraft((prev) => {
+      const existingNames = new Set(
+        prev.draft.teams.map((t) => String(t.name || '').trim().toLowerCase())
+      );
+      const additions = [];
+      teamNames.forEach((rawName, idx) => {
+        const cleanName = String(rawName || '').trim().slice(0, 48);
+        if (!cleanName || existingNames.has(cleanName.toLowerCase())) return;
+        existingNames.add(cleanName.toLowerCase());
+        const slug = cleanName
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-|-$/g, '')
+          .slice(0, 20);
+        additions.push({
+          id: `team-${slug || 'entry'}-${stamp}-${idx}`,
+          name: cleanName,
+          score: startingScore,
+        });
+      });
+      return { teams: [...prev.draft.teams, ...additions] };
+    });
+    showToast(
+      `Imported ${teamNames.length} team${teamNames.length === 1 ? '' : 's'} into draft. Click Release Score to publish.`,
+      { type: 'success' }
+    );
   };
 
   const handleReleaseScore = () => {
@@ -547,6 +581,14 @@ export function MemberPage() {
               >
                 + Add Team
               </button>
+              <button
+                type="button"
+                className="btn-pill btn-sm"
+                onClick={() => setImportModalOpen(true)}
+                disabled={!state.games.length}
+              >
+                Import Excel / CSV
+              </button>
               <button type="button" className="btn-pill btn-sm" onClick={handleReplayTop3}>
                 Show Top 3 ({state.top3DurationSec}s)
               </button>
@@ -695,6 +737,13 @@ export function MemberPage() {
             onClose={() => setTeamModalState({ open: false, team: null })}
             onSave={handleSaveTeam}
             onDelete={handleDeleteTeam}
+          />
+
+          <ImportTeamsModal
+            open={importModalOpen}
+            existingTeams={state.draft.teams}
+            onClose={() => setImportModalOpen(false)}
+            onImport={handleImportTeams}
           />
 
           <ConfirmResetModal
