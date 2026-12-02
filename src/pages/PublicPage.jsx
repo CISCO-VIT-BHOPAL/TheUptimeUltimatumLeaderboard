@@ -242,7 +242,7 @@ export function PublicPage() {
       return;
     }
 
-    if (liveEvent.type === 'state') {
+    if (liveEvent.type === 'state' && !nextState.lastRelease) {
       stopRace();
     }
   }, [liveEvent, triggerReleaseSequence, triggerGameBanner, stopRace]);

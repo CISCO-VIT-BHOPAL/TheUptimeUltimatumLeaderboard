@@ -359,7 +359,13 @@ export function LeaderboardProvider({ children }) {
           commitAndEmit('spotlight', merged);
           return;
         }
-        commitAndEmit('state', merged);
+        const wasReset = !nextLastRelease && Boolean(cur.lastRelease);
+        if (wasReset) {
+          commitAndEmit('state', merged);
+          return;
+        }
+        stateRef.current = merged;
+        setState(merged);
       } else {
         stateRef.current = merged;
         setState(merged);
