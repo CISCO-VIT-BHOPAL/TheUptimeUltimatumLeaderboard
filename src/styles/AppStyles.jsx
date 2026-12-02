@@ -1469,6 +1469,12 @@ button {
   gap: 0.5rem;
 }
 
+.game-chip-wrap {
+  display: inline-flex;
+  align-items: stretch;
+  max-width: 100%;
+}
+
 .game-select-chip {
   display: inline-flex;
   align-items: center;
@@ -1480,6 +1486,28 @@ button {
   background: #170636;
   color: var(--text-secondary);
   text-align: left;
+}
+
+.game-delete-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  min-height: 40px;
+  padding: 0 0.45rem;
+  border: 2px solid rgba(255, 77, 109, 0.55);
+  border-left: 0;
+  background: rgba(255, 77, 109, 0.14);
+  color: #ff9fb0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.game-delete-btn:hover {
+  background: rgba(255, 77, 109, 0.32);
+  border-color: var(--danger);
+  color: #ffffff;
 }
 
 .game-select-chip span {

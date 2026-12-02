@@ -11,6 +11,7 @@ import { Top3Spotlight } from '../components/Top3Spotlight.jsx';
 import { TeamModal } from '../components/TeamModal.jsx';
 import { ImportTeamsModal } from '../components/ImportTeamsModal.jsx';
 import { ConfirmResetModal } from '../components/ConfirmResetModal.jsx';
+import { ConfirmDeleteGameModal } from '../components/ConfirmDeleteGameModal.jsx';
 import { LoginModal } from '../components/LoginModal.jsx';
 import { computeRankedTeams, getTeamScore } from '../utils/ranking.jsx';
 import { runViewTransition } from '../utils/domHelpers.jsx';
@@ -53,6 +54,7 @@ export function MemberPage() {
     verifyAuth,
     updateDraft,
     addGame,
+    deleteGame,
     setDraftTeamScore,
     releaseScores,
     discardDraft,
@@ -66,6 +68,7 @@ export function MemberPage() {
   const [teamModalState, setTeamModalState] = useState({ open: false, team: null });
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [resetModalOpen, setResetModalOpen] = useState(false);
+  const [gameToDelete, setGameToDelete] = useState(null);
   const [authChecked, setAuthChecked] = useState(false);
   const [releasing, setReleasing] = useState(false);
   const [teamSearch, setTeamSearch] = useState('');
@@ -178,6 +181,19 @@ export function MemberPage() {
     }
     setGameNameDraft('');
     showToast(`Added Game ${result.game.code}: ${result.game.name}.`, { type: 'success' });
+  };
+
+  const handleConfirmDeleteGame = async () => {
+    if (!gameToDelete) return;
+    const target = gameToDelete;
+    setGameToDelete(null);
+    stopRace();
+    const result = await deleteGame(target.number);
+    if (!result.ok) {
+      showToast(result.error || 'Could not delete game.', { type: 'error' });
+      return;
+    }
+    showToast(`Removed Game ${target.code}: ${target.name}.`, { type: 'info' });
   };
 
   const applyScoreChange = useCallback(
@@ -554,16 +570,26 @@ export function MemberPage() {
             {state.games.length ? (
               <div className="game-select-list" role="group" aria-label="Select round to score">
                 {state.games.map((game) => (
-                  <button
-                    key={game.number}
-                    type="button"
-                    className="game-select-chip"
-                    aria-pressed={draftGameNumber === game.number}
-                    onClick={() => handleSelectGameNumber(game.number)}
-                  >
-                    <span>{game.code}</span>
-                    <strong>{game.name}</strong>
-                  </button>
+                  <div key={game.number} className="game-chip-wrap">
+                    <button
+                      type="button"
+                      className="game-select-chip"
+                      aria-pressed={draftGameNumber === game.number}
+                      onClick={() => handleSelectGameNumber(game.number)}
+                    >
+                      <span>{game.code}</span>
+                      <strong>{game.name}</strong>
+                    </button>
+                    <button
+                      type="button"
+                      className="game-delete-btn"
+                      aria-label={`Delete ${game.name}`}
+                      title={`Delete ${game.name}`}
+                      onClick={() => setGameToDelete(game)}
+                    >
+                      &times;
+                    </button>
+                  </div>
                 ))}
               </div>
             ) : (
@@ -750,6 +776,12 @@ export function MemberPage() {
             open={resetModalOpen}
             onClose={() => setResetModalOpen(false)}
             onConfirm={handleConfirmReset}
+          />
+
+          <ConfirmDeleteGameModal
+            game={gameToDelete}
+            onClose={() => setGameToDelete(null)}
+            onConfirm={handleConfirmDeleteGame}
           />
         </>
       )}

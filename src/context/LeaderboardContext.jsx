@@ -294,6 +294,7 @@ export function LeaderboardProvider({ children }) {
 
     let active = true;
     let authSubscription = null;
+    let pollTimer = null;
     let unsubscribeRealtime = () => {};
 
     const syncFromRemote = async (remoteStateRow = null, { emitIfNew = false } = {}) => {
@@ -377,12 +378,17 @@ export function LeaderboardProvider({ children }) {
 
       unsubscribeRealtime = subscribeToLeaderboardRealtime({
         onTeamsChange: () => {
-          syncFromRemote(null, { emitIfNew: false });
+          syncFromRemote(null, { emitIfNew: true });
         },
         onStateChange: (row) => {
           syncFromRemote(row, { emitIfNew: true });
         },
       });
+
+      pollTimer = setInterval(() => {
+        if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+        syncFromRemote(null, { emitIfNew: true });
+      }, 3000);
 
       supabase.auth
         .getSession()
@@ -432,6 +438,7 @@ export function LeaderboardProvider({ children }) {
 
     return () => {
       active = false;
+      if (pollTimer) clearInterval(pollTimer);
       unsubscribeRealtime();
       authSubscription?.unsubscribe();
       channelRef.current?.close();
@@ -602,6 +609,36 @@ export function LeaderboardProvider({ children }) {
     [commitAndEmit, persistLocal, syncStateToSupabase]
   );
 
+  const deleteGame = useCallback(
+    async (gameNumber) => {
+      const cur = stateRef.current;
+      const targetNum = Number(gameNumber);
+      const remaining = cur.games.filter((g) => g.number !== targetNum);
+      if (remaining.length === cur.games.length) {
+        return { ok: false, error: 'Game not found.' };
+      }
+
+      const nextGames = normalizeGames(remaining);
+      const next = {
+        ...cur,
+        games: nextGames,
+        released: {
+          ...cur.released,
+          gameNumber: normalizeGameNumber(cur.released.gameNumber, nextGames),
+        },
+        draft: {
+          ...cur.draft,
+          gameNumber: normalizeGameNumber(cur.draft.gameNumber, nextGames),
+        },
+      };
+      persistLocal(next, 'state');
+      commitAndEmit('state', next);
+      await syncStateToSupabase(next);
+      return { ok: true };
+    },
+    [commitAndEmit, persistLocal, syncStateToSupabase]
+  );
+
   const releaseScores = useCallback(
     (payload = {}) => {
       const cur = stateRef.current;
@@ -755,6 +792,7 @@ export function LeaderboardProvider({ children }) {
       updatePassword,
       updateDraft,
       addGame,
+      deleteGame,
       setDraftTeamScore,
       releaseScores,
       discardDraft,
@@ -782,6 +820,7 @@ export function LeaderboardProvider({ children }) {
       updatePassword,
       updateDraft,
       addGame,
+      deleteGame,
       setDraftTeamScore,
       releaseScores,
       discardDraft,
